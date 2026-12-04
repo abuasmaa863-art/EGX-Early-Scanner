@@ -186,8 +186,8 @@ if results:
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("تم فحصها بنجاح", len(all_results))
-    c2.metric("إشارات قوية", int((all_results.status == "Strong").sum()))
-    c3.metric("تحت المراقبة", int((all_results.status == "Watch").sum()))
+    c2.metric("إشارات قوية", int((all_results.status == "قوي").sum()))
+    c3.metric("تحت المراقبة", int((all_results.status == "مراقبة").sum()))
     c4.metric("تعذر فحصها", len(failures))
 
     st.subheader("ترتيب الأسهم حسب الدرجة")

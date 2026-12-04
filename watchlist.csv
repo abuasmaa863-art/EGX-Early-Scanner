@@ -1,41 +1,41 @@
-symbol
-EGX:GIHD
-EGX:SVCE
-EGX:IDRE
-EGX:SWDY
-EGX:ETEL
-EGX:ABUK
-EGX:EFIH
-EGX:MBSC
-EGX:DSCW
-EGX:ORWE
-EGX:ATQA
-EGX:MEPA
-EGX:AMOC
-EGX:ISPH
-EGX:JUFO
-EGX:MCRO
-EGX:MPCO
-EGX:SKPC
-EGX:MFPC
-EGX:ADIB
-EGX:ISMA
-EGX:CIRA
-EGX:MICH
-EGX:ISMQ
-EGX:ZEOT
-EGX:CLHO
-EGX:MTIE
-EGX:ORHD
-EGX:OCDI
-EGX:EMFD
-EGX:GBCO
-EGX:EGCH
-EGX:ALCN
-EGX:SUCE
-EGX:ACGC
-EGX:PRMH
-EGX:OFH
-EGX:ZMID
-EGX:POUL
-EGX:RMDA
+﻿symbol,name,yahoo_symbol
+GIHD,الجيزة العامة للمقاولات,GIHD.CA
+SVCE,الصعيد العامة للمقاولات,SVCE.CA
+IDRE,الإسماعيلية الجديدة للتطوير,IDRE.CA
+SWDY,السويدي إليكتريك,SWDY.CA
+ETEL,المصرية للاتصالات,ETEL.CA
+ABUK,أبو قير للأسمدة,ABUK.CA
+EFIH,إي فاينانس,EFIH.CA
+MBSC,مصر بني سويف للأسمنت,MBSC.CA
+DSCW,دايس للملابس,DSCW.CA
+ORWE,النساجون الشرقيون,ORWE.CA
+ATQA,عتاقة,ATQA.CA
+MEPA,MEPA,MEPA.CA
+AMOC,الإسكندرية للزيوت المعدنية,AMOC.CA
+ISPH,ابن سينا فارما,ISPH.CA
+JUFO,جهينة,JUFO.CA
+MCRO,ماكرو جروب,MCRO.CA
+MPCO,MPCO,MPCO.CA
+SKPC,سيدي كرير للبتروكيماويات,SKPC.CA
+MFPC,موبكو,MFPC.CA
+ADIB,مصرف أبو ظبي الإسلامي,ADIB.CA
+ISMA,الإسماعيلية مصر للدواجن,ISMA.CA
+CIRA,القاهرة للاستثمار,CIRA.CA
+MICH,مصر لصناعة الكيماويات,MICH.CA
+ISMQ,الحديد والصلب للمناجم,ISMQ.CA
+ZEOT,الزيوت المستخلصة,ZEOT.CA
+CLHO,كليوباترا,CLHO.CA
+MTIE,إم إم جروب,MTIE.CA
+ORHD,أوراسكوم للتنمية,ORHD.CA
+OCDI,سوديك,OCDI.CA
+EMFD,إعمار مصر,EMFD.CA
+GBCO,جي بي كورب,GBCO.CA
+EGCH,الصناعات الكيماوية المصرية,EGCH.CA
+ALCN,الإسكندرية للحاويات,ALCN.CA
+SUCE,السويس للأسمنت,SUCE.CA
+ACGC,العربية لحليج الأقطان,ACGC.CA
+PRMH,برايم القابضة,PRMH.CA
+OFH,أوراسكوم المالية,OFH.CA
+ZMID,العبور للاستثمار,ZMID.CA
+POUL,القاهرة للدواجن,POUL.CA
+RMDA,راميدا,RMDA.CA

@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import re
 import pandas as pd
@@ -30,11 +31,13 @@ if watch_path.exists():
 else:
     watch = pd.DataFrame(columns=["symbol", "name"])
 
+
 def uploaded_symbol(filename):
     """Extract the ticker from names such as COMI.EGX_1d.csv."""
     stem = Path(filename).stem.upper().strip()
     match = re.match(r"^([A-Z0-9]+)", stem)
     return match.group(1) if match else stem
+
 
 def prepare_history(history):
     """Clean a CSV and calculate the indicators required by scanner.py."""
@@ -71,12 +74,24 @@ def prepare_history(history):
 
 
 def price_csv_files():
-    """Find daily price CSVs in the repository root, including names with (1)."""
-    return sorted(
+    """Find one daily price CSV per stock, preferring the canonical filename."""
+    candidates = [
         p for p in BASE.glob("*.csv")
         if "_1D" in p.stem.upper()
         and "DIVIDEND" not in p.stem.upper()
-    )
+    ]
+
+    unique_files = {}
+
+    for path in candidates:
+        symbol = uploaded_symbol(path.name)
+
+        if symbol not in unique_files:
+            unique_files[symbol] = path
+        elif path.name.upper() == f"{symbol}.EGX_1D.CSV":
+            unique_files[symbol] = path
+
+    return sorted(unique_files.values())
 
 
 def result_row(symbol, name, history, source):
@@ -94,12 +109,14 @@ def result_row(symbol, name, history, source):
     )
     return result
 
+
 def company_name(symbol):
     if not watch.empty and "symbol" in watch.columns and "name" in watch.columns:
         known = watch[watch["symbol"].astype(str).str.upper() == symbol]
         if not known.empty:
             return str(known.iloc[0]["name"])
     return symbol
+
 
 with st.sidebar:
     st.header("إعدادات الفحص")
@@ -373,7 +390,6 @@ if historical_parts:
             "text/csv",
             key="download_backtest_summary",
         )
-
         detail_cols = (
             ["symbol", "date", "close", "score", "status", "signal_group"]
             + [f"return_{d}d_pct" for d in HORIZONS]
@@ -400,3 +416,4 @@ else:
         "أضف ملفات الأسعار التاريخية إلى الصفحة الرئيسية للمشروع "
         "أو ارفعها هنا لبدء الاختبار."
     )
+    

@@ -1,8 +1,8 @@
-
 from pathlib import Path
 import re
 import pandas as pd
 import streamlit as st
+import yfinance as yf
 from scanner import score_latest, add_indicators
 
 BASE = Path(__file__).parent
@@ -31,6 +31,92 @@ if watch_path.exists():
     watch = pd.read_csv(watch_path).fillna("")
 else:
     watch = pd.DataFrame(columns=["symbol", "name"])
+
+
+# ---------------------------------------------------------------------------
+# التحديث التلقائي: يكمّل أي جلسات ناقصة في ملف CSV من Yahoo Finance
+# (في الذاكرة فقط، ولا يعدّل الملفات في المشروع)
+# ---------------------------------------------------------------------------
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_new_rows(symbol, start_date):
+    """Download daily rows for SYMBOL.CA starting at start_date."""
+    try:
+        raw = yf.download(
+            f"{symbol}.CA",
+            start=start_date,
+            progress=False,
+            auto_adjust=False,
+        )
+    except Exception:
+        return pd.DataFrame()
+
+    if raw is None or raw.empty:
+        return pd.DataFrame()
+
+    if isinstance(raw.columns, pd.MultiIndex):
+        raw.columns = raw.columns.get_level_values(0)
+
+    raw = raw.reset_index()
+    raw.columns = [str(c).strip().lower() for c in raw.columns]
+
+    keep = [
+        c for c in ["date", "open", "high", "low", "close", "volume"]
+        if c in raw.columns
+    ]
+    return raw[keep]
+
+
+def with_live_rows(history, symbol, enabled):
+    """Return (history, number_of_added_rows)."""
+    if not enabled:
+        return history, 0
+
+    data = history.copy()
+    data.columns = [str(c).strip().lower() for c in data.columns]
+
+    if "date" not in data.columns and "datetime" in data.columns:
+        data = data.rename(columns={"datetime": "date"})
+
+    if "date" not in data.columns:
+        return history, 0
+
+    data["date"] = pd.to_datetime(data["date"], errors="coerce")
+    last = data["date"].max()
+
+    if pd.isna(last):
+        return history, 0
+
+    start = (last + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    new = fetch_new_rows(symbol, start)
+
+    if new.empty or "date" not in new.columns:
+        return history, 0
+
+    new = new.copy()
+    new["date"] = pd.to_datetime(new["date"]).dt.tz_localize(None)
+    new = new[new["date"] > last]
+
+    # لا نضيف جلسة اليوم قبل إغلاق السوق (3 عصرًا بتوقيت القاهرة)
+    now_cairo = pd.Timestamp.now(tz="Africa/Cairo")
+    if now_cairo.hour < 15:
+        new = new[new["date"].dt.date < now_cairo.date()]
+
+    # نتجاهل الصفوف الناقصة أو بحجم تداول صفر
+    new = new.dropna()
+    if "volume" in new.columns:
+        new = new[new["volume"] > 0]
+
+    if new.empty:
+        return history, 0
+
+    combined = (
+        pd.concat([data, new], ignore_index=True)
+        .drop_duplicates("date", keep="last")
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
+
+    return combined, len(new)
 
 
 def uploaded_symbol(filename):
@@ -185,14 +271,25 @@ with st.sidebar:
         5,
     )
 
+    live_update = st.checkbox(
+        "تحديث تلقائي للجلسات الناقصة من Yahoo Finance",
+        value=True,
+    )
+
+    if st.button("🔄 تحديث الآن"):
+        st.cache_data.clear()
+        st.rerun()
+
     st.caption(
-        "البرنامج يقرأ ملفات الأسعار اليومية الموجودة في الصفحة الرئيسية "
-        "للمشروع على GitHub. لا يحتاج إلى Yahoo Finance."
+        "البرنامج يقرأ ملفات الأسعار اليومية من المشروع، ثم يكمّل أي "
+        "جلسات ناقصة من Yahoo Finance في الذاكرة فقط."
     )
 
 
 results = []
 failures = []
+live_added_total = 0
+live_added_symbols = 0
 
 if mode == "فحص ملفات CSV الموجودة بالمشروع":
 
@@ -220,6 +317,11 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             try:
                 hist = pd.read_csv(csv_path)
 
+                hist, added = with_live_rows(hist, symbol, live_update)
+                if added:
+                    live_added_total += added
+                    live_added_symbols += 1
+
                 results.append(
                     result_row(
                         symbol,
@@ -243,6 +345,18 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             )
 
         bar.empty()
+
+        if live_update:
+            if live_added_total:
+                st.success(
+                    f"تم استكمال {live_added_total} جلسة جديدة "
+                    f"لعدد {live_added_symbols} سهم من Yahoo Finance."
+                )
+            else:
+                st.caption(
+                    "لا توجد جلسات جديدة على Yahoo Finance حتى الآن؛ "
+                    "النتائج على بيانات الملفات."
+                )
 
 else:
 
@@ -667,26 +781,4 @@ if historical_parts:
             historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
             "backtest_signals.csv",
             "text/csv",
-            key="download_backtest_detail",
-        )
-
-        st.caption(
-            "كل حالة تقيس تغير الإغلاق بعد عدد الجلسات المحدد. "
-            "الحالات المتتالية قد تتداخل، والنتائج لا تشمل العمولات "
-            "أو الانزلاق السعري."
-        )
-
-    else:
-
-        st.info(
-            "لا توجد حالات مكتملة؛ نحتاج بيانات يتبعها 10 جلسات على الأقل "
-            "بعد كل إشارة."
-        )
-
-else:
-
-    st.info(
-        "أضف ملفات الأسعار التاريخية إلى الصفحة الرئيسية للمشروع "
-        "أو ارفعها هنا لبدء الاختبار."
-    )
-    
+     

@@ -1,4 +1,4 @@
-هfrom pathlib import Path
+from pathlib import Path
 import re
 
 import pandas as pd
@@ -337,7 +337,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             )
 
         bar.empty()
-                errs = st.session_state.get("live_errors", {})
+        errs = st.session_state.get("live_errors", {})
         if errs:
             st.warning(f"ياهو فشل مع {len(errs)} سهم، والتفاصيل تحت.")
             st.dataframe(

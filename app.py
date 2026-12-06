@@ -333,7 +333,13 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             )
 
         bar.empty()
-
+                errs = st.session_state.get("live_errors", {})
+        if errs:
+            st.warning(f"ياهو فشل مع {len(errs)} سهم، والتفاصيل تحت.")
+            st.dataframe(
+                pd.DataFrame(list(errs.items()), columns=["الرمز", "الخطأ"]),
+                hide_index=True,
+            )
         if live_update:
             if live_added_total:
                 st.success(

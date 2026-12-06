@@ -706,12 +706,48 @@ if historical_parts:
             "No Signal (<55)": "بدون إشارة أقل من 55",
         }
 
-        pooled["التصنيف"] = pooled.signal_group.map(labels)
+                pooled["التصنيف"] = pooled.signal_group.map(labels)
+
+        medians = (
+            historical.groupby("signal_group")[
+                [f"return_{d}d_pct" for d in HORIZONS]
+            ]
+            .median()
+            .rename(columns={
+                f"return_{d}d_pct": f"median_{d}d_pct"
+                for d in HORIZONS
+            })
+            .reset_index()
+        )
+
+        pooled = pooled.merge(medians, on="signal_group", how="left")
 
         view_cols = [
             "التصنيف",
             "signals",
             "mean_3d_pct",
+            "mean_5d_pct",
+            "mean_10d_pct",
+            "median_3d_pct",
+            "median_5d_pct",
+            "median_10d_pct",
+            "positive_3d_pct",
+            "positive_5d_pct",
+            "positive_10d_pct",
+        ]
+
+        view = pooled[view_cols].rename(columns={
+            "signals": "عدد الحالات",
+            "mean_3d_pct": "متوسط 3 جلسات %",
+            "mean_5d_pct": "متوسط 5 جلسات %",
+            "mean_10d_pct": "متوسط 10 جلسات %",
+            "median_3d_pct": "وسيط 3 جلسات %",
+            "median_5d_pct": "وسيط 5 جلسات %",
+            "median_10d_pct": "وسيط 10 جلسات %",
+            "positive_3d_pct": "نسبة الصعود 3 جلسات %",
+            "positive_5d_pct": "نسبة الصعود 5 جلسات %",
+            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
+        })
             "mean_5d_pct",
             "mean_10d_pct",
             "positive_3d_pct",

@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import re
 import pandas as pd
@@ -25,16 +26,19 @@ st.title("📈 ماسح الأسهم المبكر — البورصة المصر�
 st.caption("EGX Early Radar V2 | فحص فني فقط، ولا ينفذ أوامر تداول")
 
 watch_path = BASE / "watchlist.csv"
+
 if watch_path.exists():
     watch = pd.read_csv(watch_path).fillna("")
 else:
     watch = pd.DataFrame(columns=["symbol", "name"])
+
 
 def uploaded_symbol(filename):
     """Extract the ticker from names such as COMI.EGX_1d.csv."""
     stem = Path(filename).stem.upper().strip()
     match = re.match(r"^([A-Z0-9]+)", stem)
     return match.group(1) if match else stem
+
 
 def prepare_history(history):
     """Clean a CSV and calculate the indicators required by scanner.py."""
@@ -46,18 +50,21 @@ def prepare_history(history):
 
     required = {"date", "open", "high", "low", "close", "volume"}
     missing = required - set(data.columns)
+
     if missing:
         raise ValueError(
             "الأعمدة الناقصة في الملف: " + ", ".join(sorted(missing))
         )
 
     data["date"] = pd.to_datetime(data["date"], errors="coerce")
+
     for column in ["open", "high", "low", "close", "volume"]:
         data[column] = pd.to_numeric(data[column], errors="coerce")
 
     data = data.dropna(
         subset=["date", "open", "high", "low", "close", "volume"]
     )
+
     data = (
         data.sort_values("date")
         .drop_duplicates("date")
@@ -71,7 +78,7 @@ def prepare_history(history):
 
 
 def price_csv_files():
-    """Find daily price CSVs in the repository root, including names with (1)."""
+    """Find daily price CSVs in the repository root."""
     return sorted(
         p for p in BASE.glob("*.csv")
         if "_1D" in p.stem.upper()
@@ -80,7 +87,49 @@ def price_csv_files():
 
 
 def result_row(symbol, name, history, source):
-    result = score_latest(prepare_history(history))
+    prepared = prepare_history(history)
+    result = score_latest(prepared)
+
+    # Current session values directly from calculated indicators.
+    current = prepared.iloc[-1]
+    previous = prepared.iloc[-2]
+
+    indicator_fields = [
+        "open",
+        "high",
+        "low",
+        "close",
+        "rsi14",
+        "macd_hist",
+        "cmf20",
+        "ema9",
+        "ema20",
+        "volume",
+        "volume_avg20",
+        "obv",
+        "obv_ema5",
+    ]
+
+    for field in indicator_fields:
+        if field in prepared.columns:
+            result[field] = current.get(field)
+
+    # Previous session values for comparison.
+    previous_fields = [
+        "rsi14",
+        "macd_hist",
+        "cmf20",
+        "ema9",
+        "ema20",
+        "obv",
+        "volume",
+        "volume_avg20",
+    ]
+
+    for field in previous_fields:
+        if field in prepared.columns:
+            result[f"{field}_prev"] = previous.get(field)
+
     result.update({
         "symbol": symbol,
         "name": name,
@@ -88,36 +137,67 @@ def result_row(symbol, name, history, source):
         "scan_state": "تم الفحص",
         "error": "",
     })
+
     avg = result.get("volume_avg20")
+    volume = result.get("volume")
+
     result["volume_ratio"] = (
-        result["volume"] / avg if pd.notna(avg) and avg > 0 else None
+        volume / avg
+        if pd.notna(volume) and pd.notna(avg) and avg > 0
+        else None
     )
+
     return result
 
+
 def company_name(symbol):
-    if not watch.empty and "symbol" in watch.columns and "name" in watch.columns:
-        known = watch[watch["symbol"].astype(str).str.upper() == symbol]
+    if (
+        not watch.empty
+        and "symbol" in watch.columns
+        and "name" in watch.columns
+    ):
+        known = watch[
+            watch["symbol"].astype(str).str.upper() == symbol
+        ]
+
         if not known.empty:
             return str(known.iloc[0]["name"])
+
     return symbol
+
 
 with st.sidebar:
     st.header("إعدادات الفحص")
+
     mode = st.radio(
         "طريقة إدخال البيانات",
-        ["فحص ملفات CSV الموجودة بالمشروع", "رفع ملفات CSV"],
+        [
+            "فحص ملفات CSV الموجودة بالمشروع",
+            "رفع ملفات CSV",
+        ],
     )
-    min_score = st.slider("أقل درجة لعرض النتائج", 0, 100, 0, 5)
+
+    min_score = st.slider(
+        "أقل درجة لعرض النتائج",
+        0,
+        100,
+        0,
+        5,
+    )
+
     st.caption(
         "البرنامج يقرأ ملفات الأسعار اليومية الموجودة في الصفحة الرئيسية "
         "للمشروع على GitHub. لا يحتاج إلى Yahoo Finance."
     )
 
+
 results = []
 failures = []
 
 if mode == "فحص ملفات CSV الموجودة بالمشروع":
+
     csv_files = price_csv_files()
+
     st.info(
         f"سيبحث البرنامج عن ملفات الأسعار اليومية في الصفحة الرئيسية للمشروع. "
         f"عُثر على {len(csv_files)} ملفًا."
@@ -128,16 +208,27 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             "لم أجد ملفات بأسماء تنتهي بـ _1d.csv في الصفحة الرئيسية للمشروع. "
             "تأكد أن ملفات الأسعار اليومية موجودة بجانب app.py."
         )
+
     else:
         bar = st.progress(0, text="بدء الفحص…")
+
         for idx, csv_path in enumerate(csv_files):
+
             symbol = uploaded_symbol(csv_path.name)
             name = company_name(symbol)
+
             try:
                 hist = pd.read_csv(csv_path)
+
                 results.append(
-                    result_row(symbol, name, hist, "CSV من ملفات المشروع")
+                    result_row(
+                        symbol,
+                        name,
+                        hist,
+                        "CSV من ملفات المشروع",
+                    )
                 )
+
             except Exception as exc:
                 failures.append({
                     "الرمز": symbol,
@@ -145,26 +236,39 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                     "الحالة": "تعذر فحص الملف",
                     "التفصيل": str(exc)[:180],
                 })
+
             bar.progress(
                 (idx + 1) / len(csv_files),
                 text=f"تم فحص {idx + 1} من {len(csv_files)}",
             )
+
         bar.empty()
 
 else:
+
     files = st.file_uploader(
         "ارفع ملفات الأسعار اليومية بصيغة CSV (يمكن اختيار أكثر من ملف)",
         type=["csv"],
         accept_multiple_files=True,
     )
+
     if files:
+
         for file in files:
+
             symbol = uploaded_symbol(file.name)
             name = company_name(symbol)
+
             try:
                 results.append(
-                    result_row(symbol, name, pd.read_csv(file), "ملف مرفوع")
+                    result_row(
+                        symbol,
+                        name,
+                        pd.read_csv(file),
+                        "ملف مرفوع",
+                    )
                 )
+
             except Exception as exc:
                 failures.append({
                     "الرمز": symbol,
@@ -172,29 +276,52 @@ else:
                     "الحالة": "ملف غير صالح",
                     "التفصيل": str(exc)[:180],
                 })
+
     else:
         st.info(
             "اختر ملفات CSV من جهازك. يجب أن تحتوي على "
             "date, open, high, low, close, volume."
         )
 
+
 if results:
+
     all_results = pd.DataFrame(results).sort_values(
-        ["score", "symbol"], ascending=[False, True]
+        ["score", "symbol"],
+        ascending=[False, True],
     )
-    visible = all_results[all_results.score >= min_score].copy()
+
+    visible = all_results[
+        all_results.score >= min_score
+    ].copy()
 
     c1, c2, c3, c4 = st.columns(4)
+
     c1.metric("تم فحصها بنجاح", len(all_results))
-    c2.metric("إشارات قوية", int((all_results.status == "قوي").sum()))
-    c3.metric("تحت المراقبة", int((all_results.status == "مراقبة").sum()))
+    c2.metric(
+        "إشارات قوية",
+        int((all_results.status == "قوي").sum()),
+    )
+    c3.metric(
+        "تحت المراقبة",
+        int((all_results.status == "مراقبة").sum()),
+    )
     c4.metric("تعذر فحصها", len(failures))
 
     st.subheader("ترتيب الأسهم حسب الدرجة")
+
     display = visible[
         [
-            "symbol", "name", "date", "close", "score", "status",
-            "rsi14", "volume_ratio", "ema9", "ema20",
+            "symbol",
+            "name",
+            "date",
+            "close",
+            "score",
+            "status",
+            "rsi14",
+            "volume_ratio",
+            "ema9",
+            "ema20",
         ]
     ].rename(columns={
         "symbol": "الرمز",
@@ -208,7 +335,12 @@ if results:
         "ema9": "EMA 9",
         "ema20": "EMA 20",
     })
-    st.dataframe(display, use_container_width=True, hide_index=True)
+
+    st.dataframe(
+        display,
+        use_container_width=True,
+        hide_index=True,
+    )
 
     st.download_button(
         "تنزيل نتائج الفحص CSV",
@@ -218,28 +350,39 @@ if results:
     )
 
     if not visible.empty:
+
         selected = st.selectbox(
-            "اعرض أسباب نقاط سهم", visible.symbol.tolist()
+            "اعرض أسباب نقاط سهم",
+            visible.symbol.tolist(),
         )
-        record = next(x for x in results if x["symbol"] == selected)
+
+        record = next(
+            x for x in results
+            if x["symbol"] == selected
+        )
+
         status_ar = {
             "Strong": "قوي",
             "Watch": "مراقبة",
             "Weak": "ضعيف",
         }.get(record["status"], record["status"])
+
         st.markdown(
             f"**{record['name']} — {record['score']}/100 — {status_ar}**"
         )
+
         if record["reasons"]:
             for reason in record["reasons"]:
                 st.write("✓ " + reason)
         else:
             st.write("لم تتحقق شروط النقاط في آخر جلسة.")
 
-        # Detailed indicator values for the selected stock.
+        # Detailed indicator values.
         st.subheader("📊 تفاصيل المؤشرات والقيم الفعلية")
+
         st.caption(
-            f"القيم التالية تخص آخر جلسة متاحة في الملف: {record.get('date', 'غير متاح')}. "
+            f"القيم التالية تخص آخر جلسة متاحة في الملف: "
+            f"{record.get('date', 'غير متاح')}. "
             "عمود الجلسة السابقة للمقارنة فقط، ولا يغيّر نقاط التقييم."
         )
 
@@ -257,51 +400,102 @@ if results:
             ("أقل سعر", record.get("low"), None, 2),
             ("الإغلاق", record.get("close"), None, 2),
             ("RSI 14", record.get("rsi14"), record.get("rsi14_prev"), 2),
-            ("MACD Histogram", record.get("macd_hist"), record.get("macd_hist_prev"), 5),
-            ("CMF 20", record.get("cmf20"), record.get("cmf20_prev"), 5),
-            ("EMA 9", record.get("ema9"), record.get("ema9_prev"), 4),
+            (
+                "MACD Histogram",
+                record.get("macd_hist"),
+                record.get("macd_hist_prev"),
+                5,
+            ),
+            (
+                "CMF 20",
+                record.get("cmf20"),
+                record.get("cmf20_prev"),
+                5,
+            ),
+            (
+                "EMA 9",
+                record.get("ema9"),
+                record.get("ema9_prev"),
+                4,
+            ),
             ("EMA 20", record.get("ema20"), None, 4),
             ("حجم التداول", record.get("volume"), None, 0),
-            ("متوسط الحجم 20 جلسة", record.get("volume_avg20"), None, 0),
-            ("الحجم ÷ متوسط 20", record.get("volume_ratio"), None, 2),
-            ("OBV", record.get("obv"), record.get("obv_prev"), 0),
+            (
+                "متوسط الحجم 20 جلسة",
+                record.get("volume_avg20"),
+                None,
+                0,
+            ),
+            (
+                "الحجم ÷ متوسط 20",
+                record.get("volume_ratio"),
+                None,
+                2,
+            ),
+            (
+                "OBV",
+                record.get("obv"),
+                record.get("obv_prev"),
+                0,
+            ),
             ("OBV EMA 5", record.get("obv_ema5"), None, 0),
         ]
+
         details = pd.DataFrame([
             {
                 "المؤشر / البيان": label,
-                "القيمة الحالية": fmt(current, digits),
-                "الجلسة السابقة": fmt(previous, digits) if previous is not None else "—",
+                "القيمة الحالية": fmt(current_value, digits),
+                "الجلسة السابقة": (
+                    fmt(previous_value, digits)
+                    if previous_value is not None
+                    else "—"
+                ),
             }
-            for label, current, previous, digits in detail_rows
+            for label, current_value, previous_value, digits in detail_rows
         ])
-        st.dataframe(details, use_container_width=True, hide_index=True)
+
+        st.dataframe(
+            details,
+            use_container_width=True,
+            hide_index=True,
+        )
+
 else:
+
     if mode == "فحص ملفات CSV الموجودة بالمشروع" and not failures:
         st.warning("لم تُفحص أي ملفات صالحة حتى الآن.")
+
     elif mode == "رفع ملفات CSV":
         st.info("ارفع ملفات CSV لبدء الفحص.")
 
+
 if failures:
+
     st.subheader("حالة الأسهم التي لم تكتمل")
+
     st.dataframe(
         pd.DataFrame(failures),
         use_container_width=True,
         hide_index=True,
     )
 
+
 st.divider()
+
 st.caption(
     "قوي: 75–100 | مراقبة: 55–74 | ضعيف: أقل من 55. "
     "السهم الذي لم تُحمّل بياناته لا يحصل على درجة. "
     "النتائج ليست توصية شراء أو بيع."
 )
 
-# Historical validation panel: uses the exact same scoring engine.
+
+# Historical validation panel.
 from backtest import evaluate_frame, summarize, complete_cases, HORIZONS
 
 st.divider()
+
 st.header("🧪 الاختبار التاريخي لقواعد الماسح")
+
 st.caption(
     "يقيس أداء الإشارات السابقة بعد 3 و5 و10 جلسات. "
     "لا يغيّر قواعد النقاط ولا يمثل توصية تداول."
@@ -309,8 +503,8 @@ st.caption(
 
 historical_parts = []
 
-# Historical price files are also read from the project's root folder.
 for csv_path in price_csv_files():
+
     try:
         historical_parts.append(
             evaluate_frame(
@@ -318,10 +512,12 @@ for csv_path in price_csv_files():
                 uploaded_symbol(csv_path.name),
             )
         )
+
     except Exception as exc:
         st.warning(
             f"تعذر اختبار {csv_path.name}: {str(exc)[:160]}"
         )
+
 
 extra_files = st.file_uploader(
     "أضف ملفات تاريخية لأسهم أخرى (CSV) لتوسيع الاختبار",
@@ -330,33 +526,60 @@ extra_files = st.file_uploader(
     key="backtest_uploads",
 )
 
+
 if extra_files:
+
     for uploaded in extra_files:
+
         try:
             symbol = uploaded_symbol(uploaded.name)
+
             historical_parts.append(
-                evaluate_frame(pd.read_csv(uploaded), symbol)
-            )
-        except Exception as exc:
-            st.error(
-                f"ملف {uploaded.name} لم يدخل الاختبار: {str(exc)[:180]}"
+                evaluate_frame(
+                    pd.read_csv(uploaded),
+                    symbol,
+                )
             )
 
+        except Exception as exc:
+            st.error(
+                f"ملف {uploaded.name} لم يدخل الاختبار: "
+                f"{str(exc)[:180]}"
+            )
+
+
 if historical_parts:
+
     historical = complete_cases(
         pd.concat(historical_parts, ignore_index=True)
     )
+
     if not historical.empty:
+
         summary = summarize(historical)
-        pooled = summary[summary.symbol == "ALL"].copy()
+
+        pooled = summary[
+            summary.symbol == "ALL"
+        ].copy()
+
         total_signals = int(len(historical))
+
         tested_symbols = sorted(
             historical.symbol.astype(str).unique()
         )
 
         m1, m2, m3 = st.columns(3)
-        m1.metric("عدد الحالات المختبرة", f"{total_signals:,}")
-        m2.metric("عدد الأسهم", len(tested_symbols))
+
+        m1.metric(
+            "عدد الحالات المختبرة",
+            f"{total_signals:,}",
+        )
+
+        m2.metric(
+            "عدد الأسهم",
+            len(tested_symbols),
+        )
+
         m3.metric(
             "الفترة التاريخية",
             f"{historical.date.min():%Y-%m-%d} إلى "
@@ -370,11 +593,18 @@ if historical_parts:
         }
 
         pooled["التصنيف"] = pooled.signal_group.map(labels)
+
         view_cols = [
-            "التصنيف", "signals", "mean_3d_pct", "mean_5d_pct",
-            "mean_10d_pct", "positive_3d_pct", "positive_5d_pct",
+            "التصنيف",
+            "signals",
+            "mean_3d_pct",
+            "mean_5d_pct",
+            "mean_10d_pct",
+            "positive_3d_pct",
+            "positive_5d_pct",
             "positive_10d_pct",
         ]
+
         view = pooled[view_cols].rename(columns={
             "signals": "عدد الحالات",
             "mean_3d_pct": "متوسط 3 جلسات %",
@@ -386,6 +616,7 @@ if historical_parts:
         })
 
         st.subheader("النتيجة الإجمالية")
+
         st.dataframe(
             view.round(2),
             use_container_width=True,
@@ -393,14 +624,25 @@ if historical_parts:
         )
 
         st.subheader("تفصيل كل سهم")
-        per_symbol = summary[summary.symbol != "ALL"].copy()
+
+        per_symbol = summary[
+            summary.symbol != "ALL"
+        ].copy()
+
         per_symbol["التصنيف"] = per_symbol.signal_group.map(labels)
+
         st.dataframe(
             per_symbol[
                 [
-                    "symbol", "التصنيف", "signals", "mean_3d_pct",
-                    "mean_5d_pct", "mean_10d_pct", "positive_3d_pct",
-                    "positive_5d_pct", "positive_10d_pct",
+                    "symbol",
+                    "التصنيف",
+                    "signals",
+                    "mean_3d_pct",
+                    "mean_5d_pct",
+                    "mean_10d_pct",
+                    "positive_3d_pct",
+                    "positive_5d_pct",
+                    "positive_10d_pct",
                 ]
             ].round(2),
             use_container_width=True,
@@ -419,6 +661,7 @@ if historical_parts:
             ["symbol", "date", "close", "score", "status", "signal_group"]
             + [f"return_{d}d_pct" for d in HORIZONS]
         )
+
         st.download_button(
             "تنزيل كل الإشارات والعوائد CSV",
             historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
@@ -426,17 +669,22 @@ if historical_parts:
             "text/csv",
             key="download_backtest_detail",
         )
+
         st.caption(
             "كل حالة تقيس تغير الإغلاق بعد عدد الجلسات المحدد. "
             "الحالات المتتالية قد تتداخل، والنتائج لا تشمل العمولات "
             "أو الانزلاق السعري."
         )
+
     else:
+
         st.info(
             "لا توجد حالات مكتملة؛ نحتاج بيانات يتبعها 10 جلسات على الأقل "
             "بعد كل إشارة."
         )
+
 else:
+
     st.info(
         "أضف ملفات الأسعار التاريخية إلى الصفحة الرئيسية للمشروع "
         "أو ارفعها هنا لبدء الاختبار."

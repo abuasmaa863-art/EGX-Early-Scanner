@@ -706,8 +706,9 @@ if historical_parts:
             "No Signal (<55)": "بدون إشارة أقل من 55",
         }
 
-      pooled["التصنيف"] = pooled.signal_group.map(labels)
+        pooled["التصنيف"] = pooled.signal_group.map(labels)
 
+        # الوسيط (median) لكل تصنيف: يقلل أثر القفزات الكبيرة القليلة
         medians = (
             historical.groupby("signal_group")[
                 [f"return_{d}d_pct" for d in HORIZONS]
@@ -744,22 +745,6 @@ if historical_parts:
             "median_3d_pct": "وسيط 3 جلسات %",
             "median_5d_pct": "وسيط 5 جلسات %",
             "median_10d_pct": "وسيط 10 جلسات %",
-            "positive_3d_pct": "نسبة الصعود 3 جلسات %",
-            "positive_5d_pct": "نسبة الصعود 5 جلسات %",
-            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
-        })
-            "mean_5d_pct",
-            "mean_10d_pct",
-            "positive_3d_pct",
-            "positive_5d_pct",
-            "positive_10d_pct",
-        ]
-
-        view = pooled[view_cols].rename(columns={
-            "signals": "عدد الحالات",
-            "mean_3d_pct": "متوسط 3 جلسات %",
-            "mean_5d_pct": "متوسط 5 جلسات %",
-            "mean_10d_pct": "متوسط 10 جلسات %",
             "positive_3d_pct": "نسبة الصعود 3 جلسات %",
             "positive_5d_pct": "نسبة الصعود 5 جلسات %",
             "positive_10d_pct": "نسبة الصعود 10 جلسات %",
@@ -817,4 +802,4 @@ if historical_parts:
             historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
             "backtest_signals.csv",
             "text/csv",
-            )
+        )

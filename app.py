@@ -78,7 +78,13 @@ def with_live_rows(history, symbol, enabled):
         return history, 0
 
     start = (last + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-    new = fetch_new_rows(symbol, start)
+            try:
+        new = fetch_new_rows(symbol, start)
+    except Exception as exc:
+        st.session_state.setdefault("live_errors", {})[symbol] = (
+            f"{type(exc).__name__}: {str(exc)[:120]}"
+        )
+        return history, 0
 
     if new.empty or "date" not in new.columns:
         return history, 0

@@ -781,4 +781,4 @@ if historical_parts:
             historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
             "backtest_signals.csv",
             "text/csv",
-     
+            )

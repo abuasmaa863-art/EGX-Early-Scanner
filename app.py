@@ -297,7 +297,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
         )
     else:
         bar = st.progress(0, text="بدء الفحص…")
-
+                st.session_state["live_errors"] = {}
         for idx, csv_path in enumerate(csv_files):
             symbol = uploaded_symbol(csv_path.name)
             name = company_name(symbol)

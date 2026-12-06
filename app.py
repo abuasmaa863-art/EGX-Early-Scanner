@@ -697,7 +697,7 @@ if historical_parts:
 
         pooled["التصنيف"] = pooled["signal_group"].map(labels)
 
-        view_cols = [
+                view_cols = [
             "التصنيف",
             "signals",
             "mean_3d_pct",
@@ -709,8 +709,32 @@ if historical_parts:
             "positive_3d_pct",
             "positive_5d_pct",
             "positive_10d_pct",
-                ]
-        
+        ]
+
+        missing_cols = [
+            column for column in view_cols
+            if column not in pooled.columns
+        ]
+
+        if missing_cols:
+            st.error(
+                "أعمدة غير موجودة في ملخص الاختبار: "
+                + ", ".join(missing_cols)
+                + ". راجع ملف backtest.py."
+            )
+        else:
+            view = pooled[view_cols].rename(columns={
+                "signals": "عدد الحالات",
+                "mean_3d_pct": "متوسط 3 جلسات %",
+                "mean_5d_pct": "متوسط 5 جلسات %",
+                "mean_10d_pct": "متوسط 10 جلسات %",
+                "median_3d_pct": "وسيط 3 جلسات %",
+                "median_5d_pct": "وسيط 5 جلسات %",
+                "median_10d_pct": "وسيط 10 جلسات %",
+                "positive_3d_pct": "نسبة الصعود 3 جلسات %",
+                "positive_5d_pct": "نسبة الصعود 5 جلسات %",
+                "positive_10d_pct": "نسبة الصعود 10 جلسات %",
+            })
 
             st.subheader("النتيجة الإجمالية")
             st.dataframe(
@@ -740,11 +764,20 @@ if historical_parts:
             "positive_3d_pct": "نسبة الصعود 3 جلسات %",
             "positive_5d_pct": "نسبة الصعود 5 جلسات %",
             "positive_10d_pct": "نسبة الصعود 10 جلسات %",
-        
-        existing_sym_cols = [c for c in ["symbol", "التصنيف", "signals", "mean_3d_pct", "mean_5d_pct", "mean_10d_pct", "median_3d_pct", "median_5d_pct", "median_10d_pct", "positive_3d_pct", "positive_5d_pct", "positive_10d_pct"] if c in per_symbol.columns]
+        }
+        existing_sym_cols = [
+            c for c in [
+                "symbol", "التصنيف", "signals",
+                "mean_3d_pct", "mean_5d_pct", "mean_10d_pct",
+                "median_3d_pct", "median_5d_pct", "median_10d_pct",
+                "positive_3d_pct", "positive_5d_pct", "positive_10d_pct",
+            ]
+            if c in per_symbol.columns
+        ]
 
         st.dataframe(
             per_symbol[existing_sym_cols].rename(columns=sym_rename).round(2),
             use_container_width=True,
             hide_index=True,
         )
+        

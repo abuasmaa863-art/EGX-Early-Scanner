@@ -705,8 +705,12 @@ if historical_parts:
             "mean_10d_pct",
             "median_3d_pct",
             "median_5d_pct",
-            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
-            })
+            "median_10d_pct",
+            "positive_3d_pct",
+            "positive_5d_pct",
+            "positive_10d_pct",
+                ]
+        
 
             st.subheader("النتيجة الإجمالية")
             st.dataframe(

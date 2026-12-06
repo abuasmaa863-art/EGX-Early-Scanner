@@ -44,32 +44,18 @@ else:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_new_rows(symbol, start_date):
-    """Download daily rows for SYMBOL.CA starting at start_date."""
-    try:
-        raw = yf.download(
-            f"{symbol}.CA",
-            start=start_date,
-            progress=False,
-            auto_adjust=False,
-        )
-    except Exception:
-        return pd.DataFrame()
-
+    raw = yf.Ticker(f"{symbol}.CA").history(
+        start=start_date,
+        auto_adjust=False,
+    )
     if raw is None or raw.empty:
         return pd.DataFrame()
-
-    if isinstance(raw.columns, pd.MultiIndex):
-        raw.columns = raw.columns.get_level_values(0)
-
     raw = raw.reset_index()
     raw.columns = [str(c).strip().lower() for c in raw.columns]
-
-    keep = [
-        c for c in ["date", "open", "high", "low", "close", "volume"]
-        if c in raw.columns
-    ]
-    return raw[keep]
-
+    raw["date"] = (
+        pd.to_datetime(raw["date"]).dt.tz_localize(None).dt.normalize()
+    )
+    return raw[["date", "open", "high", "low", "close", "volume"]]
 
 def with_live_rows(history, symbol, enabled):
     """Return (history, number_of_added_rows)."""

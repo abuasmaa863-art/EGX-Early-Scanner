@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import re
 import pandas as pd
@@ -31,13 +30,11 @@ if watch_path.exists():
 else:
     watch = pd.DataFrame(columns=["symbol", "name"])
 
-
 def uploaded_symbol(filename):
     """Extract the ticker from names such as COMI.EGX_1d.csv."""
     stem = Path(filename).stem.upper().strip()
     match = re.match(r"^([A-Z0-9]+)", stem)
     return match.group(1) if match else stem
-
 
 def prepare_history(history):
     """Clean a CSV and calculate the indicators required by scanner.py."""
@@ -74,24 +71,12 @@ def prepare_history(history):
 
 
 def price_csv_files():
-    """Find one daily price CSV per stock, preferring the canonical filename."""
-    candidates = [
+    """Find daily price CSVs in the repository root, including names with (1)."""
+    return sorted(
         p for p in BASE.glob("*.csv")
         if "_1D" in p.stem.upper()
         and "DIVIDEND" not in p.stem.upper()
-    ]
-
-    unique_files = {}
-
-    for path in candidates:
-        symbol = uploaded_symbol(path.name)
-
-        if symbol not in unique_files:
-            unique_files[symbol] = path
-        elif path.name.upper() == f"{symbol}.EGX_1D.CSV":
-            unique_files[symbol] = path
-
-    return sorted(unique_files.values())
+    )
 
 
 def result_row(symbol, name, history, source):
@@ -109,14 +94,12 @@ def result_row(symbol, name, history, source):
     )
     return result
 
-
 def company_name(symbol):
     if not watch.empty and "symbol" in watch.columns and "name" in watch.columns:
         known = watch[watch["symbol"].astype(str).str.upper() == symbol]
         if not known.empty:
             return str(known.iloc[0]["name"])
     return symbol
-
 
 with st.sidebar:
     st.header("إعدادات الفحص")
@@ -252,6 +235,47 @@ if results:
                 st.write("✓ " + reason)
         else:
             st.write("لم تتحقق شروط النقاط في آخر جلسة.")
+
+        # Detailed indicator values for the selected stock.
+        st.subheader("📊 تفاصيل المؤشرات والقيم الفعلية")
+        st.caption(
+            f"القيم التالية تخص آخر جلسة متاحة في الملف: {record.get('date', 'غير متاح')}. "
+            "عمود الجلسة السابقة للمقارنة فقط، ولا يغيّر نقاط التقييم."
+        )
+
+        def fmt(value, digits=4):
+            try:
+                if value is None or pd.isna(value):
+                    return "—"
+                return f"{float(value):,.{digits}f}"
+            except (TypeError, ValueError):
+                return str(value)
+
+        detail_rows = [
+            ("الافتتاح", record.get("open"), None, 2),
+            ("أعلى سعر", record.get("high"), None, 2),
+            ("أقل سعر", record.get("low"), None, 2),
+            ("الإغلاق", record.get("close"), None, 2),
+            ("RSI 14", record.get("rsi14"), record.get("rsi14_prev"), 2),
+            ("MACD Histogram", record.get("macd_hist"), record.get("macd_hist_prev"), 5),
+            ("CMF 20", record.get("cmf20"), record.get("cmf20_prev"), 5),
+            ("EMA 9", record.get("ema9"), record.get("ema9_prev"), 4),
+            ("EMA 20", record.get("ema20"), None, 4),
+            ("حجم التداول", record.get("volume"), None, 0),
+            ("متوسط الحجم 20 جلسة", record.get("volume_avg20"), None, 0),
+            ("الحجم ÷ متوسط 20", record.get("volume_ratio"), None, 2),
+            ("OBV", record.get("obv"), record.get("obv_prev"), 0),
+            ("OBV EMA 5", record.get("obv_ema5"), None, 0),
+        ]
+        details = pd.DataFrame([
+            {
+                "المؤشر / البيان": label,
+                "القيمة الحالية": fmt(current, digits),
+                "الجلسة السابقة": fmt(previous, digits) if previous is not None else "—",
+            }
+            for label, current, previous, digits in detail_rows
+        ])
+        st.dataframe(details, use_container_width=True, hide_index=True)
 else:
     if mode == "فحص ملفات CSV الموجودة بالمشروع" and not failures:
         st.warning("لم تُفحص أي ملفات صالحة حتى الآن.")
@@ -390,6 +414,7 @@ if historical_parts:
             "text/csv",
             key="download_backtest_summary",
         )
+
         detail_cols = (
             ["symbol", "date", "close", "score", "status", "signal_group"]
             + [f"return_{d}d_pct" for d in HORIZONS]

@@ -78,7 +78,8 @@ def with_live_rows(history, symbol, enabled):
         return history, 0
 
     start = (last + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-            try:
+
+    try:
         new = fetch_new_rows(symbol, start)
     except Exception as exc:
         st.session_state.setdefault("live_errors", {})[symbol] = (
@@ -114,7 +115,10 @@ def with_live_rows(history, symbol, enabled):
     )
 
     return combined, len(new)
-
+    
+    
+        
+    
 
 def uploaded_symbol(filename):
     """Extract ticker from names such as COMI.EGX_1d.csv."""

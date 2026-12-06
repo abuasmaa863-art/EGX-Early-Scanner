@@ -1,3 +1,4 @@
+
 from pathlib import Path
 import re
 import pandas as pd
@@ -34,9 +35,10 @@ else:
 
 
 # ---------------------------------------------------------------------------
-# التحديث التلقائي: يكمّل أي جلسات ناقصة في ملف CSV من Yahoo Finance
+# التحديث التلقائي: يكمّل أي جلسات ناقصة من Yahoo Finance
 # (في الذاكرة فقط، ولا يعدّل الملفات في المشروع)
 # ---------------------------------------------------------------------------
+
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_new_rows(symbol, start_date):
     """Download daily rows for SYMBOL.CA starting at start_date."""
@@ -63,6 +65,7 @@ def fetch_new_rows(symbol, start_date):
         c for c in ["date", "open", "high", "low", "close", "volume"]
         if c in raw.columns
     ]
+
     return raw[keep]
 
 
@@ -98,11 +101,13 @@ def with_live_rows(history, symbol, enabled):
 
     # لا نضيف جلسة اليوم قبل إغلاق السوق (3 عصرًا بتوقيت القاهرة)
     now_cairo = pd.Timestamp.now(tz="Africa/Cairo")
+
     if now_cairo.hour < 15:
         new = new[new["date"].dt.date < now_cairo.date()]
 
     # نتجاهل الصفوف الناقصة أو بحجم تداول صفر
     new = new.dropna()
+
     if "volume" in new.columns:
         new = new[new["volume"] > 0]
 
@@ -176,7 +181,6 @@ def result_row(symbol, name, history, source):
     prepared = prepare_history(history)
     result = score_latest(prepared)
 
-    # Current session values directly from calculated indicators.
     current = prepared.iloc[-1]
     previous = prepared.iloc[-2]
 
@@ -200,7 +204,6 @@ def result_row(symbol, name, history, source):
         if field in prepared.columns:
             result[field] = current.get(field)
 
-    # Previous session values for comparison.
     previous_fields = [
         "rsi14",
         "macd_hist",
@@ -252,6 +255,10 @@ def company_name(symbol):
     return symbol
 
 
+# ---------------------------------------------------------------------------
+# إعدادات الفحص
+# ---------------------------------------------------------------------------
+
 with st.sidebar:
     st.header("إعدادات الفحص")
 
@@ -286,6 +293,10 @@ with st.sidebar:
     )
 
 
+# ---------------------------------------------------------------------------
+# تنفيذ الفحص
+# ---------------------------------------------------------------------------
+
 results = []
 failures = []
 live_added_total = 0
@@ -317,7 +328,10 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             try:
                 hist = pd.read_csv(csv_path)
 
-                hist, added = with_live_rows(hist, symbol, live_update)
+                hist, added = with_live_rows(
+                    hist, symbol, live_update
+                )
+
                 if added:
                     live_added_total += added
                     live_added_symbols += 1
@@ -398,6 +412,10 @@ else:
         )
 
 
+# ---------------------------------------------------------------------------
+# عرض نتائج الفحص
+# ---------------------------------------------------------------------------
+
 if results:
 
     all_results = pd.DataFrame(results).sort_values(
@@ -412,14 +430,17 @@ if results:
     c1, c2, c3, c4 = st.columns(4)
 
     c1.metric("تم فحصها بنجاح", len(all_results))
+
     c2.metric(
         "إشارات قوية",
         int((all_results.status == "قوي").sum()),
     )
+
     c3.metric(
         "تحت المراقبة",
         int((all_results.status == "مراقبة").sum()),
     )
+
     c4.metric("تعذر فحصها", len(failures))
 
     st.subheader("ترتيب الأسهم حسب الدرجة")
@@ -491,7 +512,7 @@ if results:
         else:
             st.write("لم تتحقق شروط النقاط في آخر جلسة.")
 
-        # Detailed indicator values.
+        # تفاصيل المؤشرات والقيم الفعلية
         st.subheader("📊 تفاصيل المؤشرات والقيم الفعلية")
 
         st.caption(
@@ -583,6 +604,10 @@ else:
         st.info("ارفع ملفات CSV لبدء الفحص.")
 
 
+# ---------------------------------------------------------------------------
+# عرض الأسهم التي تعذر فحصها
+# ---------------------------------------------------------------------------
+
 if failures:
 
     st.subheader("حالة الأسهم التي لم تكتمل")
@@ -603,7 +628,10 @@ st.caption(
 )
 
 
-# Historical validation panel.
+# ---------------------------------------------------------------------------
+# الاختبار التاريخي
+# ---------------------------------------------------------------------------
+
 from backtest import evaluate_frame, summarize, complete_cases, HORIZONS
 
 st.divider()
@@ -706,22 +734,9 @@ if historical_parts:
             "No Signal (<55)": "بدون إشارة أقل من 55",
         }
 
+        # الوسيط محسوب بالفعل داخل summarize() في backtest.py
+        # لا نعيد حسابه ولا ندمجه مرة ثانية.
         pooled["التصنيف"] = pooled.signal_group.map(labels)
-
-        # الوسيط (median) لكل تصنيف: يقلل أثر القفزات الكبيرة القليلة
-        medians = (
-            historical.groupby("signal_group")[
-                [f"return_{d}d_pct" for d in HORIZONS]
-            ]
-            .median()
-            .rename(columns={
-                f"return_{d}d_pct": f"median_{d}d_pct"
-                for d in HORIZONS
-            })
-            .reset_index()
-        )
-
-        pooled = pooled.merge(medians, on="signal_group", how="left")
 
         view_cols = [
             "التصنيف",
@@ -737,69 +752,30 @@ if historical_parts:
             "positive_10d_pct",
         ]
 
-        view = pooled[view_cols].rename(columns={
-            "signals": "عدد الحالات",
-            "mean_3d_pct": "متوسط 3 جلسات %",
-            "mean_5d_pct": "متوسط 5 جلسات %",
-            "mean_10d_pct": "متوسط 10 جلسات %",
-            "median_3d_pct": "وسيط 3 جلسات %",
-            "median_5d_pct": "وسيط 5 جلسات %",
-            "median_10d_pct": "وسيط 10 جلسات %",
-            "positive_3d_pct": "نسبة الصعود 3 جلسات %",
-            "positive_5d_pct": "نسبة الصعود 5 جلسات %",
-            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
-        })
+        missing_cols = [
+            column for column in view_cols
+            if column not in pooled.columns
+        ]
 
-        st.subheader("النتيجة الإجمالية")
+        if missing_cols:
+            st.error(
+                "أعمدة ناقصة في تقرير الاختبار التاريخي: "
+                + ", ".join(missing_cols)
+            )
 
-        st.dataframe(
-            view.round(2),
-            use_container_width=True,
-            hide_index=True,
-        )
+        else:
 
-        st.subheader("تفصيل كل سهم")
+            view = pooled[view_cols].rename(columns={
+                "signals": "عدد الحالات",
+                "mean_3d_pct": "متوسط 3 جلسات %",
+                "mean_5d_pct": "متوسط 5 جلسات %",
+                "mean_10d_pct": "متوسط 10 جلسات %",
+                "median_3d_pct": "وسيط 3 جلسات %",
+                "median_5d_pct": "وسيط 5 جلسات %",
+                "median_10d_pct": "وسيط 10 جلسات %",
+                "positive_3d_pct": "نسبة الصعود 3 جلسات %",
+                "positive_5d_pct": "نسبة الصعود 5 جلسات %",
+                "positive_10d_pct": "نسبة الصعود 10 جلسات %",
+            })
 
-        per_symbol = summary[
-            summary.symbol != "ALL"
-        ].copy()
-
-        per_symbol["التصنيف"] = per_symbol.signal_group.map(labels)
-
-        st.dataframe(
-            per_symbol[
-                [
-                    "symbol",
-                    "التصنيف",
-                    "signals",
-                    "mean_3d_pct",
-                    "mean_5d_pct",
-                    "mean_10d_pct",
-                    "positive_3d_pct",
-                    "positive_5d_pct",
-                    "positive_10d_pct",
-                ]
-            ].round(2),
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        st.download_button(
-            "تنزيل ملخص الاختبار CSV",
-            summary.to_csv(index=False).encode("utf-8-sig"),
-            "backtest_summary.csv",
-            "text/csv",
-            key="download_backtest_summary",
-        )
-
-        detail_cols = (
-            ["symbol", "date", "close", "score", "status", "signal_group"]
-            + [f"return_{d}d_pct" for d in HORIZONS]
-        )
-
-        st.download_button(
-            "تنزيل كل الإشارات والعوائد CSV",
-            historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
-            "backtest_signals.csv",
-            "text/csv",
-        )
+            st.subh

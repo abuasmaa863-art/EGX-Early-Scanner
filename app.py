@@ -706,7 +706,7 @@ if historical_parts:
             "No Signal (<55)": "بدون إشارة أقل من 55",
         }
 
-                pooled["التصنيف"] = pooled.signal_group.map(labels)
+      pooled["التصنيف"] = pooled.signal_group.map(labels)
 
         medians = (
             historical.groupby("signal_group")[

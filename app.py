@@ -697,7 +697,7 @@ if historical_parts:
 
         pooled["التصنيف"] = pooled["signal_group"].map(labels)
 
-            view_cols = [
+        view_cols = [
             "التصنيف",
             "signals",
             "mean_3d_pct",

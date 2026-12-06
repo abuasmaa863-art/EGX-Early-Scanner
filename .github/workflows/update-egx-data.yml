@@ -1,11 +1,17 @@
-
 name: Update EGX Daily Prices
 
 on:
+  schedule:
+    - cron: "0 13 * * 0-4"   # 3:00 عصراً بالقاهرة (شتاءً)
+    - cron: "0 15 * * 0-4"   # محاولة ثانية لو yfinance اتأخر
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: egx-update
+  cancel-in-progress: false
 
 jobs:
   update-prices:
@@ -43,13 +49,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add '*.csv'
+          git add '*.csv' ':!update_report.csv'
 
           if ! git diff --cached --quiet; then
-            git commit -m "Update EGX stock prices"
+            git commit -m "Update EGX stock prices $(date +%F)"
             git pull --rebase origin main
             git push origin main
           else
             echo "No changes to save"
           fi
-          

@@ -37,7 +37,7 @@ else:
 # التحديث التلقائي: يكمّل أي جلسات ناقصة في ملف CSV من Yahoo Finance
 # (في الذاكرة فقط، ولا يعدّل الملفات في المشروع)
 # ---------------------------------------------------------------------------
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def fetch_new_rows(symbol, start_date):
     """Download daily rows for SYMBOL.CA starting at start_date."""
     try:

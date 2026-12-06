@@ -43,7 +43,7 @@ else:
 # ---------------------------------------------------------------------------
 
 @st.cache_data(ttl=300, show_spinner=False)
-def fetch_new_rows(symbol, start_date):
+def fetch_new_rows(symbol: str, start_date: str) -> pd.DataFrame:
     raw = yf.Ticker(f"{symbol}.CA").history(
         start=start_date,
         auto_adjust=False,
@@ -52,12 +52,26 @@ def fetch_new_rows(symbol, start_date):
         return pd.DataFrame()
     raw = raw.reset_index()
     raw.columns = [str(c).strip().lower() for c in raw.columns]
+    date_col = "date" if "date" in raw.columns else "datetime"
+    if date_col not in raw.columns:
+        return pd.DataFrame()
     raw["date"] = (
-        pd.to_datetime(raw["date"]).dt.tz_localize(None).dt.normalize()
+        pd.to_datetime(raw[date_col], errors="coerce")
+        .dt.tz_localize(None)
+        .dt.normalize()
     )
-    return raw[["date", "open", "high", "low", "close", "volume"]]
+    needed = ["date", "open", "high", "low", "close", "volume"]
+    if not set(needed).issubset(raw.columns):
+        return pd.DataFrame()
+    return raw[needed]
 
-def with_live_rows(history, symbol, enabled):
+
+def with_live_rows(
+    history: pd.DataFrame,
+    symbol: str,
+    enabled: bool,
+    max_session_date=None,
+):
     """Return (history, number_of_added_rows)."""
     if not enabled:
         return history, 0
@@ -71,7 +85,11 @@ def with_live_rows(history, symbol, enabled):
     if "date" not in data.columns:
         return history, 0
 
-    data["date"] = pd.to_datetime(data["date"], errors="coerce")
+    data["date"] = (
+        pd.to_datetime(data["date"], errors="coerce")
+        .dt.tz_localize(None)
+        .dt.normalize()
+    )
     last = data["date"].max()
 
     if pd.isna(last):
@@ -91,7 +109,11 @@ def with_live_rows(history, symbol, enabled):
         return history, 0
 
     new = new.copy()
-    new["date"] = pd.to_datetime(new["date"]).dt.tz_localize(None)
+    new["date"] = (
+        pd.to_datetime(new["date"], errors="coerce")
+        .dt.tz_localize(None)
+        .dt.normalize()
+    )
     new = new[new["date"] > last]
 
     # لا نضيف جلسة اليوم قبل إغلاق السوق (3 عصرًا بتوقيت القاهرة)
@@ -99,10 +121,17 @@ def with_live_rows(history, symbol, enabled):
     if now_cairo.hour < 15:
         new = new[new["date"].dt.date < now_cairo.date()]
 
-    # نتجاهل الصفوف الناقصة أو بحجم تداول صفر
-    new = new.dropna()
-    if "volume" in new.columns:
-        new = new[new["volume"] > 0]
+    # إغلاق/تقييد أي جلسات بعد تاريخ أقصى محدد إن وُجد
+    if max_session_date is not None:
+        cutoff = pd.Timestamp(max_session_date).normalize()
+        new = new[new["date"] <= cutoff]
+
+    # نتجاهل الصفوف الناقصة أو بحجم تداول صفر أو أسعار غير منطقية
+    new = new.dropna(subset=["date", "open", "high", "low", "close", "volume"])
+    for col in ["open", "high", "low", "close", "volume"]:
+        new[col] = pd.to_numeric(new[col], errors="coerce")
+    new = new.dropna(subset=["date", "open", "high", "low", "close", "volume"])
+    new = new[(new["volume"] > 0) & (new["close"] > 0)]
 
     if new.empty:
         return history, 0
@@ -115,19 +144,16 @@ def with_live_rows(history, symbol, enabled):
     )
 
     return combined, len(new)
-    
-    
-        
-    
 
-def uploaded_symbol(filename):
+
+def uploaded_symbol(filename: str) -> str:
     """Extract ticker from names such as COMI.EGX_1d.csv."""
     stem = Path(filename).stem.upper().strip()
     match = re.match(r"^([A-Z0-9]+)", stem)
     return match.group(1) if match else stem
 
 
-def prepare_history(history):
+def prepare_history(history: pd.DataFrame) -> pd.DataFrame:
     """Clean a CSV and calculate the indicators required by scanner.py."""
     data = history.copy()
     data.columns = [str(c).strip().lower() for c in data.columns]
@@ -173,7 +199,7 @@ def price_csv_files():
     )
 
 
-def result_row(symbol, name, history, source):
+def result_row(symbol: str, name: str, history: pd.DataFrame, source: str) -> dict:
     prepared = prepare_history(history)
     result = score_latest(prepared)
 
@@ -218,7 +244,7 @@ def result_row(symbol, name, history, source):
     return result
 
 
-def company_name(symbol):
+def company_name(symbol: str) -> str:
     if (
         not watch.empty
         and "symbol" in watch.columns
@@ -233,7 +259,7 @@ def company_name(symbol):
     return symbol
 
 
-def fmt(value, digits=4):
+def fmt(value, digits=4) -> str:
     try:
         if value is None or pd.isna(value):
             return "—"
@@ -266,6 +292,17 @@ with st.sidebar:
         "تحديث تلقائي للجلسات الناقصة من Yahoo Finance",
         value=True,
     )
+
+    limit_max_date = st.checkbox(
+        "تحديد أقصى تاريخ جلسة مسموح إضافتها",
+        value=False,
+    )
+    max_session_date = None
+    if limit_max_date:
+        max_session_date = st.date_input(
+            "أقصى تاريخ جلسة",
+            value=pd.Timestamp.now(tz="Africa/Cairo").date(),
+        )
 
     if st.button("🔄 تحديث الآن"):
         st.cache_data.clear()
@@ -308,7 +345,12 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
 
             try:
                 hist = pd.read_csv(csv_path)
-                hist, added = with_live_rows(hist, symbol, live_update)
+                hist, added = with_live_rows(
+                    hist,
+                    symbol,
+                    live_update,
+                    max_session_date=max_session_date,
+                )
 
                 if added:
                     live_added_total += added
@@ -352,8 +394,8 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                 )
             else:
                 st.caption(
-                    "لا توجد جلسات جديدة على Yahoo Finance حتى الآن؛ "
-                    "النتائج على بيانات الملفات."
+                    "لم تُضَف جلسات جديدة من Yahoo Finance (إما لعدم توفرها "
+                    "أو لأنها غير مكتملة أو مقيدة بالتاريخ المحدد)."
                 )
 
 else:
@@ -655,7 +697,6 @@ if historical_parts:
 
         pooled["التصنيف"] = pooled["signal_group"].map(labels)
 
-        # summarize() يحسب الوسيط بالفعل؛ لا نعيد دمجه مرة ثانية.
         view_cols = [
             "التصنيف",
             "signals",
@@ -664,35 +705,7 @@ if historical_parts:
             "mean_10d_pct",
             "median_3d_pct",
             "median_5d_pct",
-            "median_10d_pct",
-            "positive_3d_pct",
-            "positive_5d_pct",
-            "positive_10d_pct",
-        ]
-
-        missing_cols = [
-            column for column in view_cols
-            if column not in pooled.columns
-        ]
-
-        if missing_cols:
-            st.error(
-                "أعمدة غير موجودة في ملخص الاختبار: "
-                + ", ".join(missing_cols)
-                + ". راجع ملف backtest.py."
-            )
-        else:
-            view = pooled[view_cols].rename(columns={
-                "signals": "عدد الحالات",
-                "mean_3d_pct": "متوسط 3 جلسات %",
-                "mean_5d_pct": "متوسط 5 جلسات %",
-                "mean_10d_pct": "متوسط 10 جلسات %",
-                "median_3d_pct": "وسيط 3 جلسات %",
-                "median_5d_pct": "وسيط 5 جلسات %",
-                "median_10d_pct": "وسيط 10 جلسات %",
-                "positive_3d_pct": "نسبة الصعود 3 جلسات %",
-                "positive_5d_pct": "نسبة الصعود 5 جلسات %",
-                "positive_10d_pct": "نسبة الصعود 10 جلسات %",
+            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
             })
 
             st.subheader("النتيجة الإجمالية")
@@ -708,82 +721,26 @@ if historical_parts:
             summary["symbol"] != "ALL"
         ].copy()
 
-        per_symbol["التصنيف"] = per_symbol["signal_group"].map(labels)
+        if "signal_group" in per_symbol.columns:
+            per_symbol["التصنيف"] = per_symbol["signal_group"].map(labels).fillna(per_symbol["signal_group"])
 
-        per_symbol_cols = [
-            "symbol",
-            "التصنيف",
-            "signals",
-            "mean_3d_pct",
-            "mean_5d_pct",
-            "mean_10d_pct",
-            "positive_3d_pct",
-            "positive_5d_pct",
-            "positive_10d_pct",
-        ]
+        sym_rename = {
+            "symbol": "الرمز",
+            "signals": "عدد الحالات",
+            "mean_3d_pct": "متوسط 3 جلسات %",
+            "mean_5d_pct": "متوسط 5 جلسات %",
+            "mean_10d_pct": "متوسط 10 جلسات %",
+            "median_3d_pct": "وسيط 3 جلسات %",
+            "median_5d_pct": "وسيط 5 جلسات %",
+            "median_10d_pct": "وسيط 10 جلسات %",
+            "positive_3d_pct": "نسبة الصعود 3 جلسات %",
+            "positive_5d_pct": "نسبة الصعود 5 جلسات %",
+            "positive_10d_pct": "نسبة الصعود 10 جلسات %",
+        
+        existing_sym_cols = [c for c in ["symbol", "التصنيف", "signals", "mean_3d_pct", "mean_5d_pct", "mean_10d_pct", "median_3d_pct", "median_5d_pct", "median_10d_pct", "positive_3d_pct", "positive_5d_pct", "positive_10d_pct"] if c in per_symbol.columns]
 
-        missing_per_symbol = [
-            column for column in per_symbol_cols
-            if column not in per_symbol.columns
-        ]
-
-        if missing_per_symbol:
-            st.error(
-                "أعمدة تفصيل الأسهم غير موجودة: "
-                + ", ".join(missing_per_symbol)
-            )
-        else:
-            st.dataframe(
-                per_symbol[per_symbol_cols].round(2),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-        st.download_button(
-            "تنزيل ملخص الاختبار CSV",
-            summary.to_csv(index=False).encode("utf-8-sig"),
-            "backtest_summary.csv",
-            "text/csv",
-            key="download_backtest_summary",
+        st.dataframe(
+            per_symbol[existing_sym_cols].rename(columns=sym_rename).round(2),
+            use_container_width=True,
+            hide_index=True,
         )
-   
-        detail_cols = [
-            "symbol",
-            "date",
-            "close",
-            "score",
-            "status",
-            "signal_group",
-        ] + [f"return_{d}d_pct" for d in HORIZONS]
-
-        missing_detail = [
-            column for column in detail_cols
-            if column not in historical.columns
-        ]
-
-        if missing_detail:
-            st.error(
-                "تعذر تجهيز ملف تفاصيل الإشارات؛ الأعمدة الناقصة: "
-                + ", ".join(missing_detail)
-            )
-        else:
-            st.download_button(
-                "تنزيل كل الإشارات والعوائد CSV",
-            historical[detail_cols].to_csv(index=False).encode("utf-8-sig"),
-                "backtest_signals.csv",
-                "text/csv",
-                key="download_backtest_signals",
-            )
-
-    else:
-        st.warning(
-            "لا توجد حالات تاريخية مكتملة بعد. "
-            "يلزم توفر بيانات مستقبلية بعد الإشارة لآفاق 3 و5 و10 جلسات."
-        )
-
-else:
-    st.info(
-        "لم يتم العثور على بيانات تاريخية للاختبار. "
-        "تأكد من وجود ملفات الأسعار اليومية في مجلد المشروع."
-    )
-    

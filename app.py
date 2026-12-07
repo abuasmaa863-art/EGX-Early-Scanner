@@ -456,8 +456,18 @@ if results:
 
             st.write(f"عدد ملفات السجل التي تم حفظها: {saved}")
 
-            if saved > 0:
+                        if saved > 0:
                 st.success("تم إرسال ملف السجل إلى GitHub بنجاح")
+                try:
+                    from scan_compare import publish_comparison
+
+                    publish_comparison(token)
+                    st.success("تم تحديث ملفات المقارنة في reports/")
+                except Exception as e:
+                    st.warning(
+                        f"تم حفظ السجل، لكن فشل تحديث المقارنة: "
+                        f"{type(e).__name__}: {e}"
+)
             else:
                 st.warning("لم يتم إنشاء أو تحديث أي ملف سجل.")
 

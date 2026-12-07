@@ -456,7 +456,7 @@ if results:
 
             st.write(f"عدد ملفات السجل التي تم حفظها: {saved}")
 
-                        if saved > 0:
+                if saved > 0:
                 st.success("تم إرسال ملف السجل إلى GitHub بنجاح")
                 try:
                     from scan_compare import publish_comparison

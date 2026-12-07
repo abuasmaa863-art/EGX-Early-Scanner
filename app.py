@@ -6,6 +6,7 @@ import streamlit as st
 import yfinance as yf
 
 from scanner import score_latest, add_indicators
+from scan_history import save_scan_results, load_history
 from backtest import evaluate_frame, summarize, complete_cases, HORIZONS
 
 

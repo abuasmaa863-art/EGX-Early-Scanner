@@ -33,7 +33,7 @@ def build_comparison(history):
     names = history.drop_duplicates("symbol", keep="last").set_index("symbol")["name"]
     out = wide.copy()
     out.insert(0, "name", names)
-            last = history[history["date"] == dates[-1]].set_index("symbol")
+    last = history[history["date"] == dates[-1]].set_index("symbol")
     if "ema20" in last.columns:
         dist = ((pd.to_numeric(last["close"], errors="coerce")
                  / pd.to_numeric(last["ema20"], errors="coerce") - 1) * 100).round(2)

@@ -33,6 +33,23 @@ def build_comparison(history):
     names = history.drop_duplicates("symbol", keep="last").set_index("symbol")["name"]
     out = wide.copy()
     out.insert(0, "name", names)
+            last = history[history["date"] == dates[-1]].set_index("symbol")
+    if "ema20" in last.columns:
+        dist = ((pd.to_numeric(last["close"], errors="coerce")
+                 / pd.to_numeric(last["ema20"], errors="coerce") - 1) * 100).round(2)
+
+        def note(v):
+            if pd.isna(v):
+                return ""
+            if v < 0:
+                return "تحت المتوسط"
+            if v < 3:
+                return "تمام"
+            return "انتباه" if v <= 6 else "متأخر"
+
+        out["ema20_dist_pct"] = dist
+        out["above_ema20"] = dist.apply(lambda v: "" if pd.isna(v) else ("نعم" if v > 0 else "لا"))
+        out["entry_note"] = dist.apply(note)
     if len(dates) >= 2:
         a, b = dates[-2], dates[-1]
         out["score_change"] = out[f"score_{b}"] - out[f"score_{a}"]

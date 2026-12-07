@@ -444,6 +444,16 @@ if results:
         ascending=[False, True],
     )
 
+    # حفظ نتائج جلسة الفحص في GitHub
+    try:
+        token = st.secrets.get("GITHUB_TOKEN", "")
+        if token:
+            saved = save_scan_results(all_results, token)
+            if saved:
+                st.success("تم حفظ سجل جلسة الفحص في GitHub")
+    except Exception as e:
+        st.warning(f"تعذر حفظ سجل الجلسة: {e}")
+
     visible = all_results[
         all_results.score >= min_score
     ].copy()
@@ -461,7 +471,7 @@ if results:
     c4.metric("تعذر فحصها", len(failures))
 
     st.subheader("ترتيب الأسهم حسب الدرجة")
-
+    
     display = visible[
         [
             "symbol", "name", "date", "close", "score", "status",

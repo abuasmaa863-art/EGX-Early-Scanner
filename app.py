@@ -505,13 +505,36 @@ if results:
         hide_index=True,
     )
 
+    
+    # تصدير نتائج الفحص مع تاريخ جلسة الفحص
+    csv_export = all_results.copy()
+
+    csv_export["date"] = pd.to_datetime(
+        csv_export["date"], errors="coerce"
+    )
+
+    scan_session_date = csv_export["date"].max()
+
+    if pd.notna(scan_session_date):
+        csv_export["scan_session_date"] = (
+            scan_session_date.strftime("%Y-%m-%d")
+        )
+        export_filename = (
+            f"egx_scan_results_{scan_session_date:%Y-%m-%d}.csv"
+        )
+    else:
+        csv_export["scan_session_date"] = ""
+        export_filename = "egx_scan_results.csv"
+
     st.download_button(
         "تنزيل نتائج الفحص CSV",
-        all_results.to_csv(index=False).encode("utf-8-sig"),
-        "egx_scan_results.csv",
+        csv_export.to_csv(index=False).encode("utf-8-sig"),
+        export_filename,
         "text/csv",
         key="download_scan_results",
     )
+    
+    
 
     if not visible.empty:
         selected = st.selectbox(

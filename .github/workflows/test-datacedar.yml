@@ -1,0 +1,92 @@
+
+name: Test DataCedar EGX Connection
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-api:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check DataCedar API
+        env:
+          DATACEDAR_API_KEY: ${{ secrets.DATACEDAR_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          import requests
+
+          base = "https://api.datacedar.com/v3"
+          headers = {
+              "X-API-Key": os.environ["DATACEDAR_API_KEY"],
+              "Accept": "application/json"
+          }
+
+          print("Testing DataCedar connection...")
+
+          r = requests.get(
+              base + "/exchanges",
+              params={"country": "EG"},
+              headers=headers,
+              timeout=30
+          )
+
+          print("Exchange status:", r.status_code)
+          r.raise_for_status()
+          print("Egypt exchange response:")
+          print(r.text[:5000])
+
+          for ticker in ["COMI", "GIHD", "EFIH"]:
+              time.sleep(1.2)
+
+              print("\nTesting:", ticker)
+
+              s = requests.get(
+                  base + "/search",
+                  params={"q": ticker, "country": "EG"},
+                  headers=headers,
+                  timeout=30
+              )
+
+              print("Search status:", s.status_code)
+              s.raise_for_status()
+              result = s.json()
+              print("Search result:", result)
+
+              items = result.get("data", [])
+              if isinstance(items, dict):
+                  items = list(items.values())
+
+              match = next(
+                  (x for x in items
+                   if x.get("symbol", "").upper() == ticker),
+                  None
+              )
+
+              if not match:
+                  print("No exact symbol match:", ticker)
+                  continue
+
+              sid = match.get("sid")
+              if not sid:
+                  print("No SID returned")
+                  continue
+
+              time.sleep(1.2)
+
+              b = requests.get(
+                  f"{base}/stocks/{sid}/bars",
+                  params={"timeframe": "1d", "limit": 5},
+                  headers=headers,
+                  timeout=30
+              )
+
+              print("Bars status:", b.status_code)
+              print("Bars response:", b.text[:4000])
+              b.raise_for_status()
+
+          print("\nDataCedar test finished.")
+          PY
+          

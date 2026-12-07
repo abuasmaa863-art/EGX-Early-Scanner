@@ -619,6 +619,127 @@ st.caption(
 # الاختبار التاريخي لقواعد الماسح
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# مقارنة أحدث جلسة بجميع الجلسات السابقة
+# ---------------------------------------------------------------------------
+
+st.header("📊 مقارنة الأسهم عبر جلسات الفحص")
+
+try:
+    token = st.secrets.get("GITHUB_TOKEN", "")
+
+    if token and "all_results" in locals() and not all_results.empty:
+        history = load_history(token)
+
+        if not history.empty:
+            current = all_results.copy()
+
+            current["date"] = pd.to_datetime(
+                current["date"], errors="coerce"
+            )
+            history["date"] = pd.to_datetime(
+                history["date"], errors="coerce"
+            )
+
+            latest_date = current["date"].max()
+
+            previous = history[
+                history["date"] < latest_date
+            ].copy()
+
+            previous = (
+                previous.sort_values("date")
+                .groupby("symbol", as_index=False)
+                .tail(1)
+            )
+
+            comparison = current.merge(
+                previous,
+                on="symbol",
+                how="left",
+                suffixes=("_now", "_prev"),
+            )
+
+            comparison["تغير الدرجة"] = (
+                comparison["score_now"]
+                - comparison["score_prev"]
+            )
+
+            comparison["الجلسات المسجلة"] = (
+                history.groupby("symbol")["date"]
+                .count()
+                .reindex(comparison["symbol"])
+                .fillna(0)
+                .astype(int)
+                .to_numpy()
+            )
+
+            comparison["اتجاه الدرجة"] = comparison[
+                "تغير الدرجة"
+            ].apply(
+                lambda x: (
+                    "تحسن" if x > 0
+                    else "تراجع" if x < 0
+                    else "ثبات" if pd.notna(x)
+                    else "لا توجد جلسة سابقة"
+                )
+            )
+
+            comparison = comparison.sort_values(
+                ["تغير الدرجة", "score_now"],
+                ascending=[False, False],
+                na_position="last",
+            )
+
+            st.caption(
+                f"مقارنة جلسة {latest_date.strftime('%Y-%m-%d')} "
+                "بآخر جلسة سابقة متاحة لكل سهم"
+            )
+
+            columns = [
+                "symbol",
+                "name",
+                "score_now",
+                "score_prev",
+                "تغير الدرجة",
+                "اتجاه الدرجة",
+                "status_now",
+                "rsi14_now",
+                "rsi14_prev",
+                "macd_hist_now",
+                "macd_hist_prev",
+                "cmf20_now",
+                "cmf20_prev",
+                "volume_ratio_now",
+                "obv_now",
+                "obv_prev",
+                "الجلسات المسجلة",
+            ]
+
+            available = [
+                c for c in columns if c in comparison.columns
+            ]
+
+            st.dataframe(
+                comparison[available],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.caption(
+                "الجدول يعرض جميع الأسهم التي فُحصت في أحدث جلسة، "
+                "مع مقارنتها بآخر نتيجة سابقة محفوظة لكل سهم."
+            )
+
+        else:
+            st.info("لا توجد جلسات سابقة محفوظة للمقارنة.")
+
+    else:
+        st.info("لا توجد نتائج فحص حالية أو لم يتم إعداد مفتاح GitHub.")
+
+except Exception as e:
+    st.warning(f"تعذرت مقارنة الجلسات: {e}")
+    
 st.divider()
 st.header("🧪 الاختبار التاريخي لقواعد الماسح")
 

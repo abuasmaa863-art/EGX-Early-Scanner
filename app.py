@@ -444,16 +444,25 @@ if results:
         ascending=[False, True],
     )
 
-    # حفظ نتائج جلسة الفحص في GitHub
+        # اختبار حفظ نتائج جلسة الفحص في GitHub
     try:
         token = st.secrets.get("GITHUB_TOKEN", "")
-        if token:
-            saved = save_scan_results(all_results, token)
-            if saved:
-                st.success("تم حفظ سجل جلسة الفحص في GitHub")
-    except Exception as e:
-        st.warning(f"تعذر حفظ سجل الجلسة: {e}")
 
+        if not token:
+            st.error("مفتاح GITHUB_TOKEN غير موجود")
+
+        else:
+            saved = save_scan_results(all_results, token)
+
+            st.write(f"عدد ملفات السجل التي تم حفظها: {saved}")
+
+            if saved > 0:
+                st.success("تم إرسال ملف السجل إلى GitHub بنجاح")
+            else:
+                st.warning("لم يتم إنشاء أو تحديث أي ملف سجل.")
+
+    except Exception as e:
+        st.error(f"فشل حفظ سجل الجلسة: {type(e).__name__}: {e}")
     visible = all_results[
         all_results.score >= min_score
     ].copy()

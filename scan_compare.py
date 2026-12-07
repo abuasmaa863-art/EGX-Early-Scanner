@@ -25,6 +25,11 @@ def build_comparison(history):
     wide = history.pivot(index="symbol", columns="date", values=METRICS)
     wide.columns = [f"{m}_{d}" for m, d in wide.columns]
     wide = wide[[f"{m}_{d}" for d in dates for m in METRICS]]
+
+    for col in wide.columns:
+        if not col.startswith("status_"):
+            wide[col] = pd.to_numeric(wide[col], errors="coerce")
+
     names = history.drop_duplicates("symbol", keep="last").set_index("symbol")["name"]
     out = wide.copy()
     out.insert(0, "name", names)

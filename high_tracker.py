@@ -1,7 +1,6 @@
 
 import base64
 from io import StringIO
-from pathlib import Path
 
 import pandas as pd
 import requests
@@ -21,7 +20,6 @@ COLUMNS = [
 ]
 
 
-# الأسهم التي بدأت المتابعة من جلسة 3 ديسمبر 2026
 INITIAL_SIGNALS = [
     ("ATQA", "قوي", 100, 10.14),
     ("MPCO", "قوي", 85, 2.00),
@@ -52,7 +50,9 @@ def github_request(method, url, token, **kwargs):
 
     if response.status_code >= 400:
         try:
-            message = response.json().get("message", "خطأ غير معروف")
+            message = response.json().get(
+                "message", "خطأ غير معروف"
+            )
         except Exception:
             message = "تعذر الاتصال بـ GitHub"
 
@@ -88,7 +88,9 @@ def load_tracker(token):
         )
 
     item = response.json()
-    content = base64.b64decode(item["content"]).decode("utf-8-sig")
+    content = base64.b64decode(
+        item["content"]
+    ).decode("utf-8-sig")
 
     try:
         data = pd.read_csv(StringIO(content))
@@ -99,9 +101,16 @@ def load_tracker(token):
         if column not in data.columns:
             data[column] = pd.NA
 
-    data["date"] = pd.to_datetime(data["date"], errors="coerce")
+    data["date"] = pd.to_datetime(
+        data["date"], errors="coerce"
+    ).dt.normalize()
+
     data["start_date"] = pd.to_datetime(
         data["start_date"], errors="coerce"
+    ).dt.normalize()
+
+    data["session_no"] = pd.to_numeric(
+        data["session_no"], errors="coerce"
     )
 
     return data[COLUMNS], item.get("sha"), branch
@@ -118,12 +127,19 @@ def save_tracker(data, token, sha, branch):
         data["start_date"], errors="coerce"
     ).dt.strftime("%Y-%m-%d")
 
+    data["session_no"] = pd.to_numeric(
+        data["session_no"], errors="coerce"
+    )
+
     data = data.reindex(columns=COLUMNS)
+
     data = data.sort_values(
-        ["symbol", "start_date", "session_no"]
+        ["symbol", "start_date", "session_no"],
+        na_position="last",
     )
 
     csv_text = data.to_csv(index=False, na_rep="")
+
     url = f"{API}/repos/{REPOSITORY}/contents/{TRACKER_PATH}"
 
     existing = requests.get(
@@ -133,9 +149,14 @@ def save_tracker(data, token, sha, branch):
         timeout=30,
     )
 
+    current_sha = None
+
     if existing.status_code == 200:
+        item = existing.json()
+        current_sha = item.get("sha")
+
         old_content = base64.b64decode(
-            existing.json()["content"]
+            item["content"]
         ).decode("utf-8-sig")
 
         if old_content.strip() == csv_text.strip():
@@ -154,10 +175,11 @@ def save_tracker(data, token, sha, branch):
         "branch": branch,
     }
 
-    if sha:
-        payload["sha"] = sha
+    if current_sha:
+        payload["sha"] = current_sha
 
     github_request("PUT", url, token, json=payload)
+
 
 def normalize_status(value):
     value = str(value).strip().lower()
@@ -179,6 +201,7 @@ def clean_price_frame(frame):
         return pd.DataFrame()
 
     data = frame.copy()
+
     data.columns = [
         str(column).strip().lower()
         for column in data.columns
@@ -188,12 +211,19 @@ def clean_price_frame(frame):
         data = data.rename(columns={"datetime": "date"})
 
     needed = ["date", "open", "high", "low", "close"]
+
     if not set(needed).issubset(data.columns):
         return pd.DataFrame()
 
     data["date"] = pd.to_datetime(
         data["date"], errors="coerce"
-    ).dt.tz_localize(None).dt.normalize()
+    )
+
+    data["date"] = (
+        data["date"]
+        .dt.tz_localize(None)
+        .dt.normalize()
+    )
 
     for column in ["open", "high", "low", "close"]:
         data[column] = pd.to_numeric(
@@ -201,6 +231,7 @@ def clean_price_frame(frame):
         )
 
     data = data.dropna(subset=needed)
+
     data = (
         data.sort_values("date")
         .drop_duplicates("date", keep="last")
@@ -217,12 +248,14 @@ def build_signal_events(scan_history):
         )
 
     data = scan_history.copy()
+
     data.columns = [
         str(column).strip().lower()
         for column in data.columns
     ]
 
     required = {"symbol", "date", "status"}
+
     if not required.issubset(data.columns):
         return pd.DataFrame(
             columns=["symbol", "name", "date", "status", "score"]
@@ -235,13 +268,27 @@ def build_signal_events(scan_history):
         data["score"] = pd.NA
 
     data["symbol"] = (
-        data["symbol"].astype(str).str.strip().str.upper()
+        data["symbol"]
+        .astype(str)
+        .str.strip()
+        .str.upper()
     )
+
     data["date"] = pd.to_datetime(
         data["date"], errors="coerce"
-    ).dt.tz_localize(None).dt.normalize()
+    )
+
+    data["date"] = (
+        data["date"]
+        .dt.tz_localize(None)
+        .dt.normalize()
+    )
+
     data["status"] = data["status"].apply(normalize_status)
-    data["score"] = pd.to_numeric(data["score"], errors="coerce")
+
+    data["score"] = pd.to_numeric(
+        data["score"], errors="coerce"
+    )
 
     data = data[
         data["date"].notna()
@@ -249,12 +296,16 @@ def build_signal_events(scan_history):
         & data["symbol"].ne("")
     ]
 
-    return data[["symbol", "name", "date", "status", "score"]]
+    return data[
+        ["symbol", "name", "date", "status", "score"]
+    ]
+
 
 def update_high_tracker(price_frames, scan_history, token):
     """
     متابعة كل سهم لمدة 10 جلسات من تاريخ إشارة البداية.
-    يتم تحديث OHLC يوميًا ومنع تكرار الدورات والجلسات.
+    تحديث OHLC مع الحفاظ على السجلات القديمة.
+    منع تكرار الدورات والجلسات.
     """
 
     tracker, sha, branch = load_tracker(token)
@@ -272,6 +323,10 @@ def update_high_tracker(price_frames, scan_history, token):
             tracker["start_date"], errors="coerce"
         ).dt.normalize()
 
+        tracker["session_no"] = pd.to_numeric(
+            tracker["session_no"], errors="coerce"
+        )
+
     clean_frames = {
         str(symbol).strip().upper(): clean_price_frame(frame)
         for symbol, frame in price_frames.items()
@@ -279,10 +334,14 @@ def update_high_tracker(price_frames, scan_history, token):
 
     events = build_signal_events(scan_history)
 
-    # إشارات البداية المعتمدة في 3 ديسمبر 2026
+    initial_close_lookup = {}
+
     initial_rows = []
 
     for symbol, status, score, close in INITIAL_SIGNALS:
+
+        initial_close_lookup[symbol] = close
+
         initial_rows.append({
             "symbol": symbol,
             "name": symbol,
@@ -300,40 +359,39 @@ def update_high_tracker(price_frames, scan_history, token):
         events["date"], errors="coerce"
     ).dt.normalize()
 
+    events["symbol"] = (
+        events["symbol"]
+        .astype(str)
+        .str.strip()
+        .str.upper()
+    )
+
     events = events[
         events["date"].notna()
         & (events["date"] >= pd.Timestamp(START_DATE))
+        & events["symbol"].ne("")
     ]
-
-    events["symbol"] = (
-        events["symbol"].astype(str).str.strip().str.upper()
-    )
 
     events = (
         events.sort_values(["date", "symbol"])
-        .drop_duplicates(["symbol", "date"], keep="last")
+        .drop_duplicates(
+            ["symbol", "date"], keep="last"
+        )
         .reset_index(drop=True)
     )
 
-    # إنشاء الدورات الجديدة دون تكرار الإشارة نفسها.
+    # إنشاء الدورات الجديدة دون تكرار الإشارات.
     for _, event in events.iterrows():
 
         symbol = event["symbol"]
         start_date = pd.Timestamp(event["date"]).normalize()
+
         cycle_id = f"{symbol}_{start_date:%Y%m%d}"
 
         if tracker["cycle_id"].astype(str).eq(cycle_id).any():
             continue
 
         prices = clean_frames.get(symbol)
-
-        if prices is None or prices.empty:
-            continue
-
-        start_rows = prices[prices["date"] == start_date]
-
-        if start_rows.empty:
-            continue
 
         # فحص آخر دورة سابقة للسهم.
         previous_cycles = tracker[
@@ -354,17 +412,46 @@ def update_high_tracker(price_frames, scan_history, token):
             latest_cycle_id = previous_starts.index[-1]
             previous_start = previous_starts.iloc[-1]
 
-            previous_period = prices[
-                prices["date"] >= previous_start
-            ].sort_values("date").head(CYCLE_LENGTH)
+            latest_rows = previous_cycles[
+                previous_cycles["cycle_id"] == latest_cycle_id
+            ]
 
-            if len(previous_period) < CYCLE_LENGTH:
-                active_previous = True
+            saved_sessions = latest_rows[
+                "session_no"
+            ].dropna().nunique()
+
+            if saved_sessions >= CYCLE_LENGTH:
+                active_previous = False
+
+            else:
+                available_sessions = 0
+
+                if prices is not None and not prices.empty:
+                    previous_period = prices[
+                        prices["date"] >= previous_start
+                    ].sort_values("date").head(CYCLE_LENGTH)
+
+                    available_sessions = len(previous_period)
+
+                if available_sessions < CYCLE_LENGTH:
+                    active_previous = True
 
         if active_previous:
             continue
 
-        start_price = start_rows.iloc[0]
+        start_price = None
+
+        if prices is not None and not prices.empty:
+            start_rows = prices[
+                prices["date"] == start_date
+            ]
+
+            if not start_rows.empty:
+                start_price = start_rows.iloc[0]["close"]
+
+        # استخدام إغلاق البداية المعتمد إذا كان سهمًا من قائمة البداية.
+        if pd.isna(start_price) if start_price is not None else True:
+            start_price = initial_close_lookup.get(symbol, pd.NA)
 
         tracker = pd.concat(
             [
@@ -376,7 +463,7 @@ def update_high_tracker(price_frames, scan_history, token):
                     "start_date": start_date,
                     "start_status": normalize_status(event["status"]),
                     "start_score": event.get("score"),
-                    "start_close": start_price["close"],
+                    "start_close": start_price,
                     "date": pd.NaT,
                     "session_no": pd.NA,
                     "status": "",
@@ -390,10 +477,11 @@ def update_high_tracker(price_frames, scan_history, token):
             ignore_index=True,
         )
 
-    # تجهيز سجل الإشارات لتحديث التصنيف والدرجة.
+    # تجهيز الإشارات لتحديث التصنيف والدرجة.
     event_lookup = {}
 
     for _, event in events.iterrows():
+
         key = (
             str(event["symbol"]).upper(),
             pd.Timestamp(event["date"]).normalize(),
@@ -401,7 +489,7 @@ def update_high_tracker(price_frames, scan_history, token):
 
         event_lookup[key] = event
 
-    # إعادة بناء بيانات كل دورة من الأسعار الفعلية.
+    # إعادة بناء الدورات مع الحفاظ على السجلات القديمة.
     rebuilt_rows = []
 
     cycle_ids = tracker["cycle_id"].dropna().unique()
@@ -418,11 +506,33 @@ def update_high_tracker(price_frames, scan_history, token):
         first = cycle.iloc[0]
 
         symbol = str(first["symbol"]).strip().upper()
-        start_date = pd.Timestamp(first["start_date"]).normalize()
+
+        start_date = pd.Timestamp(
+            first["start_date"]
+        ).normalize()
 
         prices = clean_frames.get(symbol)
 
+        # الاحتفاظ بكل السجلات القديمة حسب التاريخ.
+        old_records = {}
+
+        for _, old_row in cycle.iterrows():
+
+            if pd.isna(old_row["date"]):
+                continue
+
+            old_date = pd.Timestamp(
+                old_row["date"]
+            ).normalize()
+
+            old_records[old_date] = old_row
+
+        # إذا لم توجد أسعار، لا نحذف الدورة أو سجلاتها.
         if prices is None or prices.empty:
+
+            for _, old_row in cycle.iterrows():
+                rebuilt_rows.append(old_row.to_dict())
+
             continue
 
         period = (
@@ -431,26 +541,33 @@ def update_high_tracker(price_frames, scan_history, token):
             .head(CYCLE_LENGTH)
         )
 
-        # الاحتفاظ بالتصنيف والدرجة السابقين لكل تاريخ.
-        old_records = {}
+        # دمج تواريخ الأسعار الجديدة مع التواريخ القديمة.
+        price_records = {}
 
-        for _, old_row in cycle.iterrows():
+        for _, price in period.iterrows():
+            price_date = pd.Timestamp(
+                price["date"]
+            ).normalize()
 
-            if pd.isna(old_row["date"]):
-                continue
+            price_records[price_date] = price
 
-            old_date = pd.Timestamp(old_row["date"]).normalize()
+        all_dates = sorted(
+            set(price_records.keys()) | set(old_records.keys())
+        )[:CYCLE_LENGTH]
 
-            old_records[old_date] = old_row
+        # لا توجد أسعار أو سجلات جلسات بعد.
+        # نحتفظ بصف البداية بدل حذف الدورة.
+        if not all_dates:
 
-        # تسجيل الجلسات العشر بترتيبها الحقيقي.
-        for session_no, (_, price) in enumerate(
-            period.iterrows(), start=1
-        ):
+            for _, old_row in cycle.iterrows():
+                rebuilt_rows.append(old_row.to_dict())
 
-            price_date = pd.Timestamp(price["date"]).normalize()
+            continue
+
+        for session_no, price_date in enumerate(all_dates, start=1):
 
             old_row = old_records.get(price_date)
+            price = price_records.get(price_date)
 
             status = ""
             score = pd.NA
@@ -465,6 +582,19 @@ def update_high_tracker(price_frames, scan_history, token):
                 status = signal["status"]
                 score = signal["score"]
 
+            # السعر الجديد له الأولوية، وإلا نستخدم السعر القديم.
+            if price is not None:
+                open_price = price["open"]
+                high_price = price["high"]
+                low_price = price["low"]
+                close_price = price["close"]
+
+            else:
+                open_price = old_row["open"]
+                high_price = old_row["high"]
+                low_price = old_row["low"]
+                close_price = old_row["close"]
+
             rebuilt_rows.append({
                 "cycle_id": cycle_id,
                 "symbol": symbol,
@@ -477,13 +607,16 @@ def update_high_tracker(price_frames, scan_history, token):
                 "session_no": session_no,
                 "status": status,
                 "score": score,
-                "open": price["open"],
-                "high": price["high"],
-                "low": price["low"],
-                "close": price["close"],
+                "open": open_price,
+                "high": high_price,
+                "low": low_price,
+                "close": close_price,
             })
 
-    tracker = pd.DataFrame(rebuilt_rows, columns=COLUMNS)
+    tracker = pd.DataFrame(
+        rebuilt_rows,
+        columns=COLUMNS,
+    )
 
     if not tracker.empty:
 
@@ -493,10 +626,12 @@ def update_high_tracker(price_frames, scan_history, token):
 
         tracker = (
             tracker.sort_values(
-                ["symbol", "start_date", "session_no"]
+                ["symbol", "start_date", "session_no"],
+                na_position="last",
             )
             .drop_duplicates(
-                ["cycle_id", "date"], keep="last"
+                ["cycle_id", "date"],
+                keep="last",
             )
             .reset_index(drop=True)
         )
@@ -504,51 +639,67 @@ def update_high_tracker(price_frames, scan_history, token):
     save_tracker(tracker, token, sha, branch)
 
     return tracker
+
+
 def make_high_summary(tracker):
     if tracker is None or tracker.empty:
         return pd.DataFrame()
 
     data = tracker.copy()
 
-    data["high"] = pd.to_numeric(
-        data["high"], errors="coerce"
-    )
-    data["start_close"] = pd.to_numeric(
-        data["start_close"], errors="coerce"
-    )
-    data["session_no"] = pd.to_numeric(
-        data["session_no"], errors="coerce"
-    )
+    for column in ["high", "start_close", "session_no"]:
+        data[column] = pd.to_numeric(
+            data[column], errors="coerce"
+        )
 
     summaries = []
 
     for cycle_id, group in data.groupby("cycle_id"):
+
         group = group.sort_values("session_no")
+
         valid = group.dropna(subset=["high"])
 
-        if valid.empty:
-            continue
-
-        peak_index = valid["high"].idxmax()
-        peak = valid.loc[peak_index]
         first = group.iloc[0]
 
-        new_peaks = int(
-            (
-                valid["high"]
-                > valid["high"].cummax().shift(1)
-            ).sum()
+        sessions_count = int(
+            group["session_no"].nunique()
         )
 
-        start_close = first["start_close"]
-        peak_high = peak["high"]
-        sessions_count = int(group["session_no"].nunique())
+        if valid.empty:
+            peak_high = pd.NA
+            peak_date = pd.NaT
+            new_peaks = 0
+            change_pct = pd.NA
+            difference = pd.NA
 
-        change_pct = (
-            (peak_high / start_close - 1) * 100
-            if pd.notna(start_close) and start_close > 0
-            else pd.NA
-        )
+        else:
+            peak_index = valid["high"].idxmax()
+            peak = valid.loc[peak_index]
+
+            peak_high = peak["high"]
+            peak_date = peak["date"]
+
+            new_peaks = int(
+                (
+                    valid["high"]
+                    > valid["high"].cummax().shift(1)
+                ).sum()
+            )
+
+            start_close = first["start_close"]
+
+            change_pct = (
+                (peak_high / start_close - 1) * 100
+                if pd.notna(start_close) and start_close > 0
+                else pd.NA
+            )
+
+            difference = (
+                peak_high - start_close
+                if pd.notna(start_close)
+                else pd.NA
+            )
 
         summaries.append({
             "الدورة": cycle_id,
@@ -556,14 +707,11 @@ def make_high_summary(tracker):
             "بداية المتابعة": first["start_date"],
             "تصنيف البداية": first["start_status"],
             "درجة البداية": first["start_score"],
-            "إغلاق البداية": start_close,
+            "إغلاق البداية": first["start_close"],
             "الجلسات المسجلة": sessions_count,
             "أعلى High": peak_high,
-            "تاريخ القمة": peak["date"],
-            "الفرق عن إغلاق البداية": (
-                peak_high - start_close
-                if pd.notna(start_close) else pd.NA
-            ),
+            "تاريخ القمة": peak_date,
+            "الفرق عن إغلاق البداية": difference,
             "التغير من إغلاق البداية %": change_pct,
             "قمم قياسية جديدة": new_peaks,
             "حالة الدورة": (

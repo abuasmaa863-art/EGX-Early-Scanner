@@ -562,6 +562,7 @@ if results:
         "name": "الشركة",
         "date": "آخر جلسة",
         "close": "الإغلاق",
+        "daily_change_pct": "التغير اليومي %",
         "score": "النقاط من 100",
         "status": "التصنيف",
         "rsi14": "RSI 14",

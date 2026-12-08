@@ -468,14 +468,21 @@ def update_high_tracker(price_frames, scan_history, token):
     return tracker
 
 
-def make_high_summary(tracker):
+
+    def make_high_summary(tracker):
     if tracker is None or tracker.empty:
         return pd.DataFrame()
 
     data = tracker.copy()
-    data["high"] = pd.to_numeric(data["high"], errors="coerce")
+
+    data["high"] = pd.to_numeric(
+        data["high"], errors="coerce"
+    )
     data["start_close"] = pd.to_numeric(
         data["start_close"], errors="coerce"
+    )
+    data["session_no"] = pd.to_numeric(
+        data["session_no"], errors="coerce"
     )
 
     summaries = []
@@ -491,13 +498,16 @@ def make_high_summary(tracker):
         peak = valid.loc[peak_index]
         first = group.iloc[0]
 
-        previous_high = valid["high"].shift(1)
         new_peaks = int(
-            (valid["high"] > valid["high"].cummax().shift(1)).sum()
+            (
+                valid["high"]
+                > valid["high"].cummax().shift(1)
+            ).sum()
         )
 
         start_close = first["start_close"]
         peak_high = peak["high"]
+        sessions_count = int(group["session_no"].nunique())
 
         change_pct = (
             (peak_high / start_close - 1) * 100
@@ -512,7 +522,7 @@ def make_high_summary(tracker):
             "تصنيف البداية": first["start_status"],
             "درجة البداية": first["start_score"],
             "إغلاق البداية": start_close,
-            "الجلسات المسجلة": int(valid["session_no"].nunique()),
+            "الجلسات المسجلة": sessions_count,
             "أعلى High": peak_high,
             "تاريخ القمة": peak["date"],
             "الفرق عن إغلاق البداية": (
@@ -523,7 +533,7 @@ def make_high_summary(tracker):
             "قمم قياسية جديدة": new_peaks,
             "حالة الدورة": (
                 "مكتملة"
-                if valid["session_no"].nunique() >= CYCLE_LENGTH
+                if sessions_count >= CYCLE_LENGTH
                 else "مستمرة"
             ),
         })

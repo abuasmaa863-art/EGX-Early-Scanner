@@ -206,7 +206,13 @@ def result_row(symbol: str, name: str, history: pd.DataFrame, source: str) -> di
 
     current = prepared.iloc[-1]
     previous = prepared.iloc[-2]
+    previous_close = previous["close"]
 
+result["daily_change_pct"] = (
+    (current["close"] / previous_close - 1) * 100
+    if pd.notna(previous_close) and previous_close > 0
+    else None
+)
     indicator_fields = [
         "open", "high", "low", "close", "rsi14", "macd_hist",
         "cmf20", "ema9", "ema20", "volume", "volume_avg20",
@@ -583,6 +589,7 @@ if results:
             ("أعلى سعر", record.get("high"), None, 2),
             ("أقل سعر", record.get("low"), None, 2),
             ("الإغلاق", record.get("close"), None, 2),
+            ("التغير اليومي في السعر %", record.get("daily_change_pct"), None, 2),
             ("RSI 14", record.get("rsi14"), record.get("rsi14_prev"), 2),
             (
                 "MACD Histogram",

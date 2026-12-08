@@ -267,7 +267,7 @@ def company_name(symbol: str) -> str:
             return str(known.iloc[0]["name"])
 
     return symbol
-)
+    )
     indicator_fields = [
         "open", "high", "low", "close", "rsi14", "macd_hist",
         "cmf20", "ema9", "ema20", "volume", "volume_avg20",

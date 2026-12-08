@@ -567,9 +567,9 @@ if results:
     "score": "النقاط من 100",
     "status": "التصنيف",
     "rsi14": "RSI 14",
-        "volume_ratio": "الحجم ÷ متوسط 20",
-        "ema9": "EMA 9",
-        "ema20": "EMA 20",
+    "volume_ratio": "الحجم ÷ متوسط 20",
+    "ema9": "EMA 9", 
+    "ema20": "EMA 20",
     })
 
     st.dataframe(

@@ -536,9 +536,8 @@ if results:
         st.error(f"فشل حفظ سجل الجلسة: {type(e).__name__}: {e}")
     visible = all_results[
         all_results.score >= min_score
-    ].copy()
-
-    st.write("أعمدة النتائج:", all_results.columns.tolist())
+    ].copy() 
+    
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("تم فحصها بنجاح", len(all_results))
     c2.metric(

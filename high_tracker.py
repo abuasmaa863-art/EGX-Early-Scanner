@@ -126,6 +126,26 @@ def save_tracker(data, token, sha, branch):
     csv_text = data.to_csv(index=False, na_rep="")
     url = f"{API}/repos/{REPOSITORY}/contents/{TRACKER_PATH}"
 
+    existing = requests.get(
+        url,
+        headers=github_headers(token),
+        params={"ref": branch},
+        timeout=30,
+    )
+
+    if existing.status_code == 200:
+        old_content = base64.b64decode(
+            existing.json()["content"]
+        ).decode("utf-8-sig")
+
+        if old_content.strip() == csv_text.strip():
+            return
+
+    elif existing.status_code != 404:
+        raise RuntimeError(
+            f"تعذر فحص سجل القمم: HTTP {existing.status_code}"
+        )
+
     payload = {
         "message": "Update EGX high tracker",
         "content": base64.b64encode(
@@ -138,7 +158,6 @@ def save_tracker(data, token, sha, branch):
         payload["sha"] = sha
 
     github_request("PUT", url, token, json=payload)
-
 
 def normalize_status(value):
     value = str(value).strip().lower()

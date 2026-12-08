@@ -553,18 +553,20 @@ if results:
     st.subheader("ترتيب الأسهم حسب الدرجة")
     
     display = visible[
-        [
-            ""symbol", "name", "date", "close", "daily_change_pct", "score", "status",
-        ]
-    ].rename(columns={
-        "symbol": "الرمز",
-        "name": "الشركة",
-        "date": "آخر جلسة",
-        "close": "الإغلاق",
-        "daily_change_pct": "التغير اليومي %",
-        "score": "النقاط من 100",
-        "status": "التصنيف",
-        "rsi14": "RSI 14",
+    [
+        "symbol", "name", "date", "close",
+        "daily_change_pct", "score", "status",
+        "rsi14", "volume_ratio", "ema9", "ema20",
+    ]
+].rename(columns={
+    "symbol": "الرمز",
+    "name": "الشركة",
+    "date": "آخر جلسة",
+    "close": "الإغلاق",
+    "daily_change_pct": "التغير اليومي %",
+    "score": "النقاط من 100",
+    "status": "التصنيف",
+    "rsi14": "RSI 14",
         "volume_ratio": "الحجم ÷ متوسط 20",
         "ema9": "EMA 9",
         "ema20": "EMA 20",

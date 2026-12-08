@@ -200,6 +200,7 @@ def price_csv_files():
     )
 
 
+
 def result_row(symbol: str, name: str, history: pd.DataFrame, source: str) -> dict:
     prepared = prepare_history(history)
     result = score_latest(prepared)
@@ -208,10 +209,64 @@ def result_row(symbol: str, name: str, history: pd.DataFrame, source: str) -> di
     previous = prepared.iloc[-2]
     previous_close = previous["close"]
 
-result["daily_change_pct"] = (
-    (current["close"] / previous_close - 1) * 100
-    if pd.notna(previous_close) and previous_close > 0
-    else None
+    result["daily_change_pct"] = (
+        (current["close"] / previous_close - 1) * 100
+        if pd.notna(previous_close) and previous_close > 0
+        else None
+    )
+
+    indicator_fields = [
+        "open", "high", "low", "close", "rsi14", "macd_hist",
+        "cmf20", "ema9", "ema20", "volume", "volume_avg20",
+        "obv", "obv_ema5",
+    ]
+
+    for field in indicator_fields:
+        if field in prepared.columns:
+            result[field] = current.get(field)
+
+    previous_fields = [
+        "rsi14", "macd_hist", "cmf20", "ema9", "ema20",
+        "obv", "volume", "volume_avg20",
+    ]
+
+    for field in previous_fields:
+        if field in prepared.columns:
+            result[f"{field}_prev"] = previous.get(field)
+
+    result.update({
+        "symbol": symbol,
+        "name": name,
+        "source": source,
+        "scan_state": "تم الفحص",
+        "error": "",
+    })
+
+    avg = result.get("volume_avg20")
+    volume = result.get("volume")
+
+    result["volume_ratio"] = (
+        volume / avg
+        if pd.notna(volume) and pd.notna(avg) and avg > 0
+        else None
+    )
+
+    return result
+
+
+def company_name(symbol: str) -> str:
+    if (
+        not watch.empty
+        and "symbol" in watch.columns
+        and "name" in watch.columns
+    ):
+        known = watch[
+            watch["symbol"].astype(str).str.upper() == symbol
+        ]
+        if not known.empty:
+            return str(known.iloc[0]["name"])
+
+    return symbol
 )
     indicator_fields = [
         "open", "high", "low", "close", "rsi14", "macd_hist",

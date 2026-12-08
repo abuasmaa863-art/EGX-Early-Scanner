@@ -9,6 +9,14 @@ from scanner import score_latest, add_indicators
 from scan_history import save_scan_results, load_history
 from backtest import evaluate_frame, summarize, complete_cases, HORIZONS
 
+from backtest import evaluate_frame, summarize, complete_cases, HORIZONS
+
+from high_tracker import (
+    update_high_tracker,
+    make_high_summary,
+)
+
+BASE = Path(__file__).parent
 
 BASE = Path(__file__).parent
 

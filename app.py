@@ -538,6 +538,7 @@ if results:
         all_results.score >= min_score
     ].copy()
 
+    st.write("أعمدة النتائج:", all_results.columns.tolist())
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("تم فحصها بنجاح", len(all_results))
     c2.metric(

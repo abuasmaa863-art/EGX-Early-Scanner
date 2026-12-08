@@ -251,8 +251,7 @@ def build_signal_events(scan_history):
 
     return data[["symbol", "name", "date", "status", "score"]]
 
-
-    def update_high_tracker(price_frames, scan_history, token):
+def update_high_tracker(price_frames, scan_history, token):
     """
     متابعة كل سهم لمدة 10 جلسات من تاريخ إشارة البداية.
     يتم تحديث OHLC يوميًا ومنع تكرار الدورات والجلسات.

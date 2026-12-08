@@ -554,9 +554,9 @@ if results:
     
     display = visible[
     [
-        "symbol", "name", "date", "close",
+        ""symbol", "name", "date", "close",
         "daily_change_pct", "score", "status",
-        "rsi14", "volume_ratio", "ema9", "ema20",
+        "rsi14", "volume_ratio", "ema9", "ema20",", "ema20",
     ]
 ].rename(columns={
     "symbol": "الرمز",

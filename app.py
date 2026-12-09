@@ -813,8 +813,10 @@ try:
 except Exception as e:
     st.warning(f"تعذرت مقارنة الجلسات: {e}")
 
+st.write("نقطة 1")
 st.divider()
 st.header("📈 متابعة القمم السعرية — High Tracker")
+st.write("نقطة 2")
 st.write("عدد الأسهم في price_frames:", len(price_frames))
 st.write("عدد نتائج المقارنة:", len(scan_history))
 try:

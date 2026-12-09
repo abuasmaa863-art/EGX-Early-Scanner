@@ -116,6 +116,8 @@ def load_tracker(token):
     return data[COLUMNS], item.get("sha"), branch
 
 
+
+
 def save_tracker(data, token, sha, branch):
     data = data.copy()
 
@@ -133,52 +135,99 @@ def save_tracker(data, token, sha, branch):
 
     data = data.reindex(columns=COLUMNS)
 
-    data = data.sort_values(
-        ["symbol", "start_date", "session_no"],
-        na_position="last",
-    )
-
-    csv_text = data.to_csv(index=False, na_rep="")
-
     url = f"{API}/repos/{REPOSITORY}/contents/{TRACKER_PATH}"
 
-    existing = requests.get(
-        url,
-        headers=github_headers(token),
-        params={"ref": branch},
-        timeout=30,
-    )
+    # إعادة المحاولة عند تعارض نسخة GitHub
+    for attempt in range(3):
 
-    current_sha = None
-
-    if existing.status_code == 200:
-        item = existing.json()
-        current_sha = item.get("sha")
-
-        old_content = base64.b64decode(
-            item["content"]
-        ).decode("utf-8-sig")
-
-        if old_content.strip() == csv_text.strip():
-            return
-
-    elif existing.status_code != 404:
-        raise RuntimeError(
-            f"تعذر فحص سجل القمم: HTTP {existing.status_code}"
+        existing = requests.get(
+            url,
+            headers=github_headers(token),
+            params={"ref": branch},
+            timeout=30,
         )
 
-    payload = {
-        "message": "Update EGX high tracker",
-        "content": base64.b64encode(
-            csv_text.encode("utf-8-sig")
-        ).decode("ascii"),
-        "branch": branch,
-    }
+        current_sha = None
+        latest_data = pd.DataFrame(columns=COLUMNS)
 
-    if current_sha:
-        payload["sha"] = current_sha
+        if existing.status_code == 200:
+            item = existing.json()
+            current_sha = item.get("sha")
 
-    github_request("PUT", url, token, json=payload)
+            old_content = base64.b64decode(
+                item["content"]
+            ).decode("utf-8-sig")
+
+            try:
+                latest_data = pd.read_csv(
+                    StringIO(old_content)
+                )
+            except pd.errors.EmptyDataError:
+                latest_data = pd.DataFrame(columns=COLUMNS)
+
+        elif existing.status_code != 404:
+            raise RuntimeError(
+                f"تعذر قراءة سجل القمم: HTTP {existing.status_code}"
+            )
+
+        latest_data = latest_data.reindex(columns=COLUMNS)
+
+        # دمج أحدث نسخة مع التحديثات الجديدة دون حذف السجلات القديمة
+        merged = pd.concat(
+            [latest_data, data],
+            ignore_index=True,
+        )
+
+        merged = merged.drop_duplicates(
+            subset=["cycle_id", "date"],
+            keep="last",
+        )
+
+        merged = merged.sort_values(
+            ["symbol", "start_date", "session_no"],
+            na_position="last",
+        )
+
+        csv_text = merged.to_csv(
+            index=False,
+            na_rep="",
+        )
+
+        if existing.status_code == 200:
+            if old_content.strip() == csv_text.strip():
+                return
+
+        payload = {
+            "message": "Update EGX high tracker",
+            "content": base64.b64encode(
+                csv_text.encode("utf-8-sig")
+            ).decode("ascii"),
+            "branch": branch,
+        }
+
+        if current_sha:
+            payload["sha"] = current_sha
+
+        try:
+            github_request(
+                "PUT",
+                url,
+                token,
+                json=payload,
+            )
+            return
+
+        except RuntimeError as e:
+            if "GitHub API (409)" in str(e):
+                if attempt < 2:
+                    continue
+
+            raise
+
+    raise RuntimeError(
+        "تعذر حفظ سجل القمم بعد 3 محاولات بسبب تعارض تحديثات GitHub."
+    )
+    
 
 
 def normalize_status(value):

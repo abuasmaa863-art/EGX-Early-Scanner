@@ -389,6 +389,9 @@ failures = []
 live_added_total = 0
 live_added_symbols = 0
 
+# تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
+price_frames = {}
+
 if mode == "فحص ملفات CSV الموجودة بالمشروع":
     csv_files = price_csv_files()
 

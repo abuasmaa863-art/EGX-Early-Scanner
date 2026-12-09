@@ -815,7 +815,8 @@ except Exception as e:
 
 st.divider()
 st.header("📈 متابعة القمم السعرية — High Tracker")
-
+st.write("عدد الأسهم في price_frames:", len(price_frames))
+st.write("عدد نتائج المقارنة:", len(scan_history))
 try:
     token = st.secrets.get("GITHUB_TOKEN", "")
 

@@ -748,6 +748,7 @@ try:
 
     if token and "all_results" in locals() and not all_results.empty:
         history = load_history(token)
+        scan_history = history.copy()
 
         if not history.empty:
             current = all_results.copy()

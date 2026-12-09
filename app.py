@@ -813,6 +813,7 @@ try:
 except Exception as e:
     st.warning(f"تعذرت مقارنة الجلسات: {e}")
 
+st.error("اختبار 816")
 st.write("نقطة 1")
 st.divider()
 st.header("📈 متابعة القمم السعرية — High Tracker")

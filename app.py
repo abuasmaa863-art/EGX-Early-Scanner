@@ -479,15 +479,20 @@ else:
             symbol = uploaded_symbol(file.name)
             name = company_name(symbol)
 
-            try:
+                        try:
+                uploaded_data = pd.read_csv(file)
+
+                price_frames[symbol] = uploaded_data.copy()
+
                 results.append(
                     result_row(
                         symbol,
                         name,
-                        pd.read_csv(file),
+                        uploaded_data,
                         "ملف مرفوع",
                     )
                 )
+                    
             except Exception as exc:
                 failures.append({
                     "الرمز": symbol,

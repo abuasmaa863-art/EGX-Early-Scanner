@@ -422,9 +422,9 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
         symbol = uploaded_symbol(csv_path.name)
         name = company_name(symbol)
 
-                try:
-            hist = pd.read_csv(csv_path)
-            hist, added = with_live_rows(
+            try:
+                hist = pd.read_csv(csv_path)
+                hist, added = with_live_rows(
                 hist,
                 symbol,
                 live_update,

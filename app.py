@@ -421,10 +421,10 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                 max_session_date=max_session_date,
                 )
  
-results = []
-failures = []
-live_added_total = 0
-live_added_symbols = 0
+            results = []
+            failures = []
+            live_added_total = 0
+            live_added_symbols = 0
 
 # تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
 price_frames = {}

@@ -420,7 +420,8 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                     live_update,
                 max_session_date=max_session_date,
                 )
-                    results = []
+ 
+results = []
 failures = []
 live_added_total = 0
 live_added_symbols = 0

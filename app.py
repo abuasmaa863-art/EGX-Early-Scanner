@@ -408,6 +408,13 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
     else:
         bar = st.progress(0, text="بدء الفحص…")
         st.session_state["live_errors"] = {}
+        results = []
+            failures = []
+            live_added_total = 0
+            live_added_symbols = 0
+
+            # تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
+            price_frames = {}
         for idx, csv_path in enumerate(csv_files):
             symbol = uploaded_symbol(csv_path.name)
             name = company_name(symbol)
@@ -421,13 +428,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                 max_session_date=max_session_date,
                 )
  
-            results = []
-            failures = []
-            live_added_total = 0
-            live_added_symbols = 0
-
-            # تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
-            price_frames = {}
+            
 
                 results.append(
                     result_row(

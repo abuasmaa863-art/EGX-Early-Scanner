@@ -271,58 +271,6 @@ def company_name(symbol: str) -> str:
             return str(known.iloc[0]["name"])
 
     return symbol
-    
-    indicator_fields = [
-        "open", "high", "low", "close", "rsi14", "macd_hist",
-        "cmf20", "ema9", "ema20", "volume", "volume_avg20",
-        "obv", "obv_ema5",
-    ]
-
-    for field in indicator_fields:
-        if field in prepared.columns:
-            result[field] = current.get(field)
-
-    previous_fields = [
-        "rsi14", "macd_hist", "cmf20", "ema9", "ema20",
-        "obv", "volume", "volume_avg20",
-    ]
-
-    for field in previous_fields:
-        if field in prepared.columns:
-            result[f"{field}_prev"] = previous.get(field)
-
-    result.update({
-        "symbol": symbol,
-        "name": name,
-        "source": source,
-        "scan_state": "تم الفحص",
-        "error": "",
-    })
-
-    avg = result.get("volume_avg20")
-    volume = result.get("volume")
-    result["volume_ratio"] = (
-        volume / avg
-        if pd.notna(volume) and pd.notna(avg) and avg > 0
-        else None
-    )
-
-    return result
-
-
-def company_name(symbol: str) -> str:
-    if (
-        not watch.empty
-        and "symbol" in watch.columns
-        and "name" in watch.columns
-    ):
-        known = watch[
-            watch["symbol"].astype(str).str.upper() == symbol
-        ]
-        if not known.empty:
-            return str(known.iloc[0]["name"])
-
-    return symbol
 
 
 def fmt(value, digits=4) -> str:
@@ -405,42 +353,10 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             "لم أجد ملفات بأسماء تنتهي بـ _1d.csv في الصفحة الرئيسية للمشروع. "
             "تأكد أن ملفات الأسعار اليومية موجودة بجانب app.py."
         )
-    
-        else:
-    bar = st.progress(0, text="بدء الفحص…")
-    st.session_state["live_errors"] = {}
+    else:
+        bar = st.progress(0, text="بدء الفحص…")
+        st.session_state["live_errors"] = {}
 
-    results = []
-    failures = []
-    live_added_total = 0
-    live_added_symbols = 0
-
-    # تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
-    price_frames = {}
-
-    for idx, csv_path in enumerate(csv_files):
-        symbol = uploaded_symbol(csv_path.name)
-        name = company_name(symbol)
-
-            try:
-                hist = pd.read_csv(csv_path)
-                hist, added = with_live_rows(
-                hist,
-                symbol,
-                live_update,
-                max_session_date=max_session_date,
-            )
-
-            price_frames[symbol] = hist.copy()
-
-            results.append(
-                result_row(
-                    symbol,
-                    name,
-                    hist,
-                    "CSV من ملفات المشروع",
-                )
-            )
         for idx, csv_path in enumerate(csv_files):
             symbol = uploaded_symbol(csv_path.name)
             name = company_name(symbol)
@@ -451,19 +367,22 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                     hist,
                     symbol,
                     live_update,
-                max_session_date=max_session_date,
+                    max_session_date=max_session_date,
                 )
- 
-            
 
-                results.append(
-                    result_row(
-                        symbol,
-                        name,
-                        hist,
-                        "CSV من ملفات المشروع",
-                    )
+                row = result_row(
+                    symbol,
+                    name,
+                    hist,
+                    "CSV من ملفات المشروع",
                 )
+
+                results.append(row)
+                price_frames[symbol] = hist.copy()
+
+                if added:
+                    live_added_total += added
+                    live_added_symbols += 1
 
             except Exception as exc:
                 failures.append({
@@ -479,6 +398,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             )
 
         bar.empty()
+
         errs = st.session_state.get("live_errors", {})
         if errs:
             st.warning(f"ياهو فشل مع {len(errs)} سهم، والتفاصيل تحت.")
@@ -486,6 +406,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                 pd.DataFrame(list(errs.items()), columns=["الرمز", "الخطأ"]),
                 hide_index=True,
             )
+
         if live_update:
             if live_added_total:
                 st.success(
@@ -510,20 +431,19 @@ else:
             symbol = uploaded_symbol(file.name)
             name = company_name(symbol)
 
-                        try:
+            try:
                 uploaded_data = pd.read_csv(file)
 
+                row = result_row(
+                    symbol,
+                    name,
+                    uploaded_data,
+                    "ملف مرفوع",
+                )
+
+                results.append(row)
                 price_frames[symbol] = uploaded_data.copy()
 
-                results.append(
-                    result_row(
-                        symbol,
-                        name,
-                        uploaded_data,
-                        "ملف مرفوع",
-                    )
-                )
-                    
             except Exception as exc:
                 failures.append({
                     "الرمز": symbol,
@@ -774,6 +694,7 @@ st.caption(
 
 st.header("📊 مقارنة الأسهم عبر جلسات الفحص")
 scan_history = pd.DataFrame()
+token = ""
 
 
 try:

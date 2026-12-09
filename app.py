@@ -425,6 +425,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
         try:
             hist = pd.read_csv(csv_path)
             hist, added = with_live_rows(
+            price_frames[symbol] = hist.copy()    
                 hist,
                 symbol,
                 live_update,

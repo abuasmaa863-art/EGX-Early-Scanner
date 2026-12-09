@@ -405,9 +405,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             "لم أجد ملفات بأسماء تنتهي بـ _1d.csv في الصفحة الرئيسية للمشروع. "
             "تأكد أن ملفات الأسعار اليومية موجودة بجانب app.py."
         )
-    else:
-        bar = st.progress(0, text="بدء الفحص…")
-        st.session_state["live_errors"] = {}
+    
         else:
     bar = st.progress(0, text="بدء الفحص…")
     st.session_state["live_errors"] = {}

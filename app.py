@@ -420,10 +420,13 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                     live_update,
                 max_session_date=max_session_date,
                 )
-                    price_frames[symbol] = hist.copy()
-                if added:
-                    live_added_total += added
-                    live_added_symbols += 1
+                    results = []
+failures = []
+live_added_total = 0
+live_added_symbols = 0
+
+# تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
+price_frames = {}
 
                 results.append(
                     result_row(
@@ -860,7 +863,38 @@ try:
 
 except Exception as e:
     st.warning(f"تعذرت مقارنة الجلسات: {e}")
-    
+st.divider()
+st.header("📈 متابعة القمم السعرية — High Tracker")
+
+try:
+    if token and price_frames:
+        high_tracker_data = update_high_tracker(
+            price_frames,
+            scan_history,
+            token,
+        )
+
+        high_summary = make_high_summary(high_tracker_data)
+
+        if not high_summary.empty:
+            st.dataframe(
+                high_summary,
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("لا توجد بيانات متابعة حتى الآن.")
+    else:
+        st.info(
+            "لا توجد بيانات أسعار أو مفتاح GitHub متاح "
+            "لتحديث متابعة القمم."
+        )
+
+except Exception as e:
+    st.warning(
+        f"تعذرت متابعة القمم السعرية: "
+        f"{type(e).__name__}: {e}"
+    )    
 st.divider()
 st.header("🧪 الاختبار التاريخي لقواعد الماسح")
 

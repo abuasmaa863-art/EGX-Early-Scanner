@@ -327,6 +327,8 @@ def update_high_tracker(price_frames, scan_history, token):
             tracker["session_no"], errors="coerce"
         )
 
+    price_frames = price_frames or {}
+
     clean_frames = {
         str(symbol).strip().upper(): clean_price_frame(frame)
         for symbol, frame in price_frames.items()
@@ -335,7 +337,6 @@ def update_high_tracker(price_frames, scan_history, token):
     events = build_signal_events(scan_history)
 
     initial_close_lookup = {}
-
     initial_rows = []
 
     for symbol, status, score, close in INITIAL_SIGNALS:
@@ -373,9 +374,13 @@ def update_high_tracker(price_frames, scan_history, token):
     ]
 
     events = (
-        events.sort_values(["date", "symbol"])
+        events.sort_values(
+            ["date", "symbol"],
+            kind="stable",
+        )
         .drop_duplicates(
-            ["symbol", "date"], keep="last"
+            ["symbol", "date"],
+            keep="last",
         )
         .reset_index(drop=True)
     )
@@ -401,7 +406,6 @@ def update_high_tracker(price_frames, scan_history, token):
 
         active_previous = False
 
-        
         if not previous_cycles.empty:
 
             previous_starts = (
@@ -439,6 +443,7 @@ def update_high_tracker(price_frames, scan_history, token):
                     completed_sessions < CYCLE_LENGTH
                 )
 
+        if active_previous:
             continue
 
         start_price = None
@@ -452,7 +457,7 @@ def update_high_tracker(price_frames, scan_history, token):
                 start_price = start_rows.iloc[0]["close"]
 
         # استخدام إغلاق البداية المعتمد إذا كان سهمًا من قائمة البداية.
-        if pd.isna(start_price) if start_price is not None else True:
+        if start_price is None or pd.isna(start_price):
             start_price = initial_close_lookup.get(symbol, pd.NA)
 
         tracker = pd.concat(
@@ -557,8 +562,7 @@ def update_high_tracker(price_frames, scan_history, token):
             set(price_records.keys()) | set(old_records.keys())
         )[:CYCLE_LENGTH]
 
-        # لا توجد أسعار أو سجلات جلسات بعد.
-        # نحتفظ بصف البداية بدل حذف الدورة.
+        # لا توجد جلسات أسعار؛ نحتفظ بصف البداية.
         if not all_dates:
 
             for _, old_row in cycle.iterrows():

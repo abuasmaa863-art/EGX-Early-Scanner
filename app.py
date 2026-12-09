@@ -742,6 +742,8 @@ st.caption(
 # ---------------------------------------------------------------------------
 
 st.header("📊 مقارنة الأسهم عبر جلسات الفحص")
+scan_history = pd.DataFrame()
+
 
 try:
     token = st.secrets.get("GITHUB_TOKEN", "")

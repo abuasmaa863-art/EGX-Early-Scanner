@@ -426,8 +426,8 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
             live_added_total = 0
             live_added_symbols = 0
 
-# تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
-price_frames = {}
+            # تجميع بيانات الأسعار اليومية لاستخدامها في High Tracker
+            price_frames = {}
 
                 results.append(
                     result_row(

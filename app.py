@@ -422,16 +422,25 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
         symbol = uploaded_symbol(csv_path.name)
         name = company_name(symbol)
 
-        try:
+                try:
             hist = pd.read_csv(csv_path)
             hist, added = with_live_rows(
-            price_frames[symbol] = hist.copy()    
                 hist,
                 symbol,
                 live_update,
                 max_session_date=max_session_date,
             )
-            price_frames = {}
+
+            price_frames[symbol] = hist.copy()
+
+            results.append(
+                result_row(
+                    symbol,
+                    name,
+                    hist,
+                    "CSV من ملفات المشروع",
+                )
+            )
         for idx, csv_path in enumerate(csv_files):
             symbol = uploaded_symbol(csv_path.name)
             name = company_name(symbol)

@@ -401,6 +401,7 @@ def update_high_tracker(price_frames, scan_history, token):
 
         active_previous = False
 
+        
         if not previous_cycles.empty:
 
             previous_starts = (
@@ -424,19 +425,20 @@ def update_high_tracker(price_frames, scan_history, token):
                 active_previous = False
 
             else:
-                available_sessions = 0
+                completed_sessions = 0
 
                 if prices is not None and not prices.empty:
-                    previous_period = prices[
-                        prices["date"] >= previous_start
-                    ].sort_values("date").head(CYCLE_LENGTH)
+                    completed_sessions = len(
+                        prices[
+                            (prices["date"] >= previous_start)
+                            & (prices["date"] < start_date)
+                        ]
+                    )
 
-                    available_sessions = len(previous_period)
+                active_previous = (
+                    completed_sessions < CYCLE_LENGTH
+                )
 
-                if available_sessions < CYCLE_LENGTH:
-                    active_previous = True
-
-        if active_previous:
             continue
 
         start_price = None

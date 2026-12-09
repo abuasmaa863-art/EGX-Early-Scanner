@@ -418,7 +418,7 @@ if mode == "فحص ملفات CSV الموجودة بالمشروع":
                     hist,
                     symbol,
                     live_update,
-                    max_session_date=max_session_date,
+                max_session_date=max_session_date,
                 )
                     price_frames[symbol] = hist.copy()
                 if added:

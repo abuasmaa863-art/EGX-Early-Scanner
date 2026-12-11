@@ -812,26 +812,11 @@ try:
 
 except Exception as e:
     st.warning(f"تعذرت مقارنة الجلسات: {e}")
-
-
 st.divider()
 st.header("📈 متابعة القمم السعرية — High Tracker")
-st.write("نقطة 2")
-st.write("عدد الأسهم في price_frames:", len(price_frames))
-st.write("عدد نتائج المقارنة:", len(scan_history))
+
 try:
-    token = st.secrets.get("GITHUB_TOKEN", "")
-
-    if not token:
-        st.error("مفتاح GITHUB_TOKEN غير موجود في Secrets.")
-
-    elif not price_frames:
-        st.warning(
-            "لم تُحمّل بيانات الأسعار. "
-            "شغّل فحص ملفات CSV الموجودة بالمشروع أولًا."
-        )
-
-    else:
+    if token and price_frames:
         high_tracker_data = update_high_tracker(
             price_frames,
             scan_history,
@@ -841,24 +826,24 @@ try:
         high_summary = make_high_summary(high_tracker_data)
 
         if not high_summary.empty:
-            st.success(
-                f"تم تحميل متابعة القمم: "
-                f"{len(high_summary)} دورة متابعة."
-            )
             st.dataframe(
                 high_summary,
                 use_container_width=True,
                 hide_index=True,
             )
         else:
-            st.info("لا توجد دورات متابعة مسجلة حتى الآن.")
+            st.info("لا توجد بيانات متابعة حتى الآن.")
+    else:
+        st.info(
+            "لا توجد بيانات أسعار أو مفتاح GitHub متاح "
+            "لتحديث متابعة القمم."
+        )
 
 except Exception as e:
-    st.error(
-        f"خطأ في تشغيل High Tracker: "
+    st.warning(
+        f"تعذرت متابعة القمم السعرية: "
         f"{type(e).__name__}: {e}"
-    )
-
+    )    
 st.divider()
 st.header("🧪 الاختبار التاريخي لقواعد الماسح")
 
@@ -1032,4 +1017,3 @@ if historical_parts:
             hide_index=True,
         )
         
-

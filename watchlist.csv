@@ -1,4 +1,5 @@
-﻿symbol,name,yahoo_symbol
+Csv
+symbol,name,yahoo_symbol
 GIHD,الجيزة العامة للمقاولات,GIHD.CA
 SVCE,الصعيد العامة للمقاولات,SVCE.CA
 IDRE,الإسماعيلية الجديدة للتطوير,IDRE.CA
@@ -10,17 +11,17 @@ MBSC,مصر بني سويف للأسمنت,MBSC.CA
 DSCW,دايس للملابس,DSCW.CA
 ORWE,النساجون الشرقيون,ORWE.CA
 ATQA,عتاقة,ATQA.CA
-MEPA,MEPA,MEPA.CA
+MEPA,ميديكال باكجينج,MEPA.CA
 AMOC,الإسكندرية للزيوت المعدنية,AMOC.CA
 ISPH,ابن سينا فارما,ISPH.CA
 JUFO,جهينة,JUFO.CA
 MCRO,ماكرو جروب,MCRO.CA
-MPCO,MPCO,MPCO.CA
+MPCO,المنصورة للدواجن,MPCO.CA
 SKPC,سيدي كرير للبتروكيماويات,SKPC.CA
 MFPC,موبكو,MFPC.CA
 ADIB,مصرف أبو ظبي الإسلامي,ADIB.CA
 ISMA,الإسماعيلية مصر للدواجن,ISMA.CA
-CIRA,القاهرة للاستثمار,CIRA.CA
+CIRA,القاهرة للاستثمار, CIRA.CA
 MICH,مصر لصناعة الكيماويات,MICH.CA
 ISMQ,الحديد والصلب للمناجم,ISMQ.CA
 ZEOT,الزيوت المستخلصة,ZEOT.CA
@@ -39,3 +40,37 @@ OFH,أوراسكوم المالية,OFH.CA
 ZMID,العبور للاستثمار,ZMID.CA
 POUL,القاهرة للدواجن,POUL.CA
 RMDA,راميدا,RMDA.CA
+ASCM,أسيك للتعدين,ASCM.CA
+TALM,تعليم لخدمات الإدارة,TALM.CA
+TANM,تنمية للاستثمار العقاري,TANM.CA
+MENA,مينا للاستثمار السياحي والعقاري,MENA.CA
+EGAL,مصر للألومنيوم,EGAL.CA
+RAYA,راية القابضة للاستثمارات المالية,RAYA.CA
+HELI,مصر الجديدة للإسكان والتعمير,HELI.CA
+UEGC,الصعيد العامة للمقاولات والاستثمار العقاري,UEGC.CA
+ARAB,مجموعة بورتو القابضة,ARAB.CA
+PRCL,العامة لمنتجات الخزف والصيني,PRCL.CA
+ELSH,الشمس للإسكان والتعمير,ELSH.CA
+TAQA,طاقة عربية,TAQA.CA
+AMER,عامر جروب,AMER.CA
+AMIA,الملتقى العربي للاستثمارات,AMIA.CA
+SCEM,أسمنت سيناء,SCEM.CA
+KABO,النصر للملابس والمنسوجات,KABO.CA
+OBRI,العبور للاستثمار العقاري,OBRI.CA
+PHAR,إيبيكو,PHAR.CA
+MASR,مدينة مصر للإسكان والتعمير,MASR.CA
+SIPC,سبأ الدولية للأدوية والصناعات الكيماوية,SIPC.CA
+SUGR,الدلتا للسكر,SUGR.CA
+GDWA,جدوى للتنمية الصناعية,GDWA.CA
+AIHC,أرابيا انفستمنتس هولدنج,AIHC.CA
+NCCW,النصر للأعمال المدنية,NCCW.CA
+ELEC,الكابلات الكهربائية المصرية,ELEC.CA
+LCSW,ليسيكو مصر,LCSW.CA
+MPCI,ممفيس للأدوية والصناعات الكيماوية,MPCI.CA
+AFMC,مطاحن ومخابز الإسكندرية,AFMC.CA
+CEFM,مطاحن مصر الوسطى,CEFM.CA
+EDFM,مطاحن شرق الدلتا,EDFM.CA
+MILS,مطاحن ومخابز شمال القاهرة,MILS.CA
+SCFM,مطاحن جنوب القاهرة والجيزة,SCFM.CA
+UEFM,مطاحن مصر العليا,UEFM.CA
+WCDF,مطاحن وسط وغرب الدلتا,WCDF.CA

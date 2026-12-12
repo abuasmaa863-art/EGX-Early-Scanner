@@ -675,6 +675,169 @@ if failures:
     )
 
 
+# ---------------------------------------------------------------------------
+# 📊 فيبوناتشي والمتوسطات المتحركة — قسم مستقل
+# ---------------------------------------------------------------------------
+
+st.divider()
+st.header("📊 فيبوناتشي والمتوسطات المتحركة")
+
+st.caption(
+    "تحليل مستقل للدعم والمقاومة والمتوسطات، "
+    "ولا يؤثر على درجات أو شروط الماسح."
+)
+
+if price_frames:
+
+    fib_symbols = sorted(price_frames.keys())
+
+    fib_selected = st.selectbox(
+        "اختر السهم للتحليل",
+        fib_symbols,
+        format_func=lambda s: f"{s} — {company_name(s)}",
+        key="fib_analysis_symbol",
+    )
+
+    try:
+        fib_data = price_frames[fib_selected].copy()
+        fib_data = prepare_history(fib_data)
+
+        fib_data = fib_data.sort_values("date").reset_index(drop=True)
+
+        close = pd.to_numeric(fib_data["close"], errors="coerce")
+
+        fib_data["EMA 20"] = close.ewm(
+            span=20, adjust=False
+        ).mean()
+
+        fib_data["EMA 50"] = close.ewm(
+            span=50, adjust=False
+        ).mean()
+
+        fib_data["SMA 100"] = close.rolling(100).mean()
+        fib_data["SMA 200"] = close.rolling(200).mean()
+
+        current_price = float(close.iloc[-1])
+
+        # تحديد أعلى وأقل سعر خلال آخر 120 جلسة
+        swing = fib_data.tail(120).reset_index(drop=True)
+
+        swing_high = float(swing["high"].max())
+        swing_low = float(swing["low"].min())
+
+        high_index = swing["high"].idxmax()
+        low_index = swing["low"].idxmin()
+
+        price_range = swing_high - swing_low
+
+        if price_range <= 0:
+            st.warning("لا يمكن حساب مستويات فيبوناتشي لهذه البيانات.")
+
+        else:
+            if low_index < high_index:
+                fib_direction = "موجة صاعدة"
+                fib_levels = {
+                    "0%": swing_high,
+                    "23.6%": swing_high - price_range * 0.236,
+                    "38.2%": swing_high - price_range * 0.382,
+                    "50%": swing_high - price_range * 0.50,
+                    "61.8%": swing_high - price_range * 0.618,
+                    "78.6%": swing_high - price_range * 0.786,
+                    "100%": swing_low,
+                }
+            else:
+                fib_direction = "موجة هابطة"
+                fib_levels = {
+                    "0%": swing_low,
+                    "23.6%": swing_low + price_range * 0.236,
+                    "38.2%": swing_low + price_range * 0.382,
+                    "50%": swing_low + price_range * 0.50,
+                    "61.8%": swing_low + price_range * 0.618,
+                    "78.6%": swing_low + price_range * 0.786,
+                    "100%": swing_high,
+                }
+
+            st.caption(
+                f"آخر جلسة: {fib_data.iloc[-1]['date']} "
+                f"| اتجاه الحركة المرجعية: {fib_direction}"
+            )
+
+            st.subheader("مستويات فيبوناتشي")
+
+            f1, f2, f3 = st.columns(3)
+            f1.metric("السعر الحالي", fmt(current_price, 3))
+            f2.metric("أعلى سعر مرجعي", fmt(swing_high, 3))
+            f3.metric("أقل سعر مرجعي", fmt(swing_low, 3))
+
+            fib_rows = []
+
+            for level, value in fib_levels.items():
+                if value < current_price:
+                    position = "دعم محتمل"
+                elif value > current_price:
+                    position = "مقاومة محتملة"
+                else:
+                    position = "السعر عند المستوى"
+
+                fib_rows.append({
+                    "مستوى فيبوناتشي": level,
+                    "السعر": round(value, 4),
+                    "الموقع بالنسبة للسعر": position,
+                })
+
+            st.dataframe(
+                pd.DataFrame(fib_rows),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.subheader("المتوسطات المتحركة")
+
+            ma_rows = []
+
+            for ma_name in [
+                "EMA 20",
+                "EMA 50",
+                "SMA 100",
+                "SMA 200",
+            ]:
+                ma_value = fib_data[ma_name].iloc[-1]
+
+                if pd.isna(ma_value):
+                    position = "بيانات غير كافية"
+                elif current_price > ma_value:
+                    position = "السعر أعلى المتوسط"
+                elif current_price < ma_value:
+                    position = "السعر أسفل المتوسط"
+                else:
+                    position = "السعر عند المتوسط"
+
+                ma_rows.append({
+                    "المتوسط": ma_name,
+                    "القيمة": fmt(ma_value, 4),
+                    "حالة السعر": position,
+                })
+
+            st.dataframe(
+                pd.DataFrame(ma_rows),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.caption(
+                "فيبوناتشي محسوب من أعلى وأقل سعر خلال آخر 120 جلسة. "
+                "المستويات مناطق محتملة وليست دعماً أو مقاومة مؤكدة. "
+                "المتوسطات: EMA 20 و50، وSMA 100 و200."
+            )
+
+    except Exception as exc:
+        st.error(
+            f"تعذر تحليل السهم: {type(exc).__name__}: {exc}"
+        )
+
+else:
+    st.info("ابدأ فحص الأسهم أولاً حتى تظهر الأسهم المتاحة للتحليل.")
+
 st.divider()
 
 st.caption(
